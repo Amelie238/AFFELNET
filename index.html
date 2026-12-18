@@ -360,6 +360,7 @@ const CHAMPS_RAPPROCHEMENT = [
   { cle: "idAcc",    nom: "Identifiant de l'établissement d'accueil", col: null, motifs: ["identifiant de l etablissement d accueil", "identifiant etablissement accueil", "identifiant etab accueil"], exclure: [] },
   { cle: "mnemoAcc", nom: "Mnemonique de la formation d'accueil", col: null, motifs: ["mnemonique de la formation d accueil", "mnemonique de la formation accueil", "mnemonique formation accueil"], exclure: [] },
   { cle: "idOri",    nom: "Identifiant de l'établissement d'origine", col: null, motifs: ["identifiant de l etablissement d origine", "identifiant etablissement origine", "identifiant etab origine"], exclure: [] },
+  { cle: "codeSpe",  nom: "Code de spécialité de la formation d'accueil", col: null, motifs: ["code de specialite de la formation d accueil", "code specialite de la formation d accueil", "code specialite formation accueil", "code de specialite de la formation", "code specialite"], exclure: [] },
   { cle: "bonus",    nom: "Bonus", col: null, motifs: ["bonus"], exclure: [] }
 ];
 
@@ -380,12 +381,14 @@ const CONTROLES_REGLES = {
       { cle: "secteur", egal: "Public" }
     ],
     criteres: "statut « scolaire », code ministère 06, secteur « Public »",
+    // Seules les lignes de Rapprochement ayant ce code de spécialité sont prises en compte.
+    codeSpecialite: "$",
     cfg: {
       champs: [], filtre: "situation", filtreLib: "Situation", triNum: null, tri: ["mnemo", "origine"], grouper: "etabAcc", contact: false,
       groupeVide: "Établissement d'accueil non renseigné", cleEtab: "etabAcc", libEtab: ["établissement d'accueil", "établissements d'accueil"],
       grouperPar: ["mnemo"], unite: "anomalie(s)", uniteCompteur: "anomalie(s)",
       resume: function (l) { return pluriel(l.length, "anomalie"); },
-      teintes: { "Manquant": "t3", "Bonus erroné": "t1" },
+      teintes: { "Manquant": "t3", "Bonus erroné": "t1", "Département erroné": "t4" },
       messageVide: "✅ Aucune anomalie : tous les établissements d'accueil figurent dans Rapprochement avec le bonus attendu.",
       colonnes: [
         { cle: "mnemo",     titre: "Mnémonique formation d'accueil", rendu: "code" },
@@ -1044,23 +1047,37 @@ function evaluerControle(choix) {
     const cles = Object.keys(attendus);
     if (!cles.length) return { erreur: "Aucune offre de " + ids[0] + " avec le mnémonique " + def.mnemos.join(" ou ") + " et " + def.criteres + " : aucune ligne de Rapprochement n'est contrôlée. Vérifiez ces colonnes si ce n'est pas normal.", aucuneOffre: true, diag: diag, lignes: [], recap: null };
 
-    // Lignes présentes dans Rapprochement
+    const origines = def.origines.map(normOri);
+    const origSet = {};
+    origines.forEach(function (o) { origSet[o] = true; });
+    const ligneBase = function (a, o) {
+      return { etabAcc: a.uai + (a.lib ? " — " + a.lib : ""), mnemo: a.mn, origine: o, attendu: String(def.bonusAttendu) };
+    };
+
+    // Lignes présentes dans Rapprochement : seules celles des combinaisons contrôlées et au code de spécialité attendu sont retenues
     const index = {};
+    const lignes = [];
+    let ignorees = 0;
     (R.data.id || []).forEach(function (_, i) {
-      const k = normMn(R.valeur("idAcc", i)) + "|" + normMn(R.valeur("mnemoAcc", i)) + "|" + normOri(R.valeur("idOri", i));
-      (index[k] = index[k] || []).push(R.valeur("bonus", i));
+      const kc = normMn(R.valeur("idAcc", i)) + "|" + normMn(R.valeur("mnemoAcc", i));
+      if (!attendus[kc]) return;                                              // offre non retenue : ligne non affichée
+      if (String(R.valeur("codeSpe", i)).trim() !== def.codeSpecialite) { ignorees++; return; }   // code de spécialité ≠ « $ » : non affichée
+      const brut = String(R.valeur("idOri", i)).trim(), o = normOri(brut);
+      const bonus = String(R.valeur("bonus", i)).trim();
+      if (!origSet[o]) {
+        lignes.push(Object.assign(ligneBase(attendus[kc], brut || "(vide)"), { situation: "Département erroné", bonus: bonus || "(vide)", attendu: "" }));
+        return;
+      }
+      (index[kc + "|" + o] = index[kc + "|" + o] || []).push(bonus);
     });
 
-    const origines = def.origines.map(normOri);
-    const lignes = [];
     cles.sort().forEach(function (k) {
       const a = attendus[k];
       origines.forEach(function (o) {
-        const trouves = index[a.uai + "|" + a.mn + "|" + o];
-        const base = { etabAcc: a.uai + (a.lib ? " — " + a.lib : ""), mnemo: a.mn, origine: o, attendu: String(def.bonusAttendu) };
+        const trouves = index[k + "|" + o];
+        const base = ligneBase(a, o);
         if (!trouves) { lignes.push(Object.assign({}, base, { situation: "Manquant", bonus: "—" })); return; }
-        trouves.forEach(function (b) {
-          const txt = String(b).trim();
+        trouves.forEach(function (txt) {
           if (txt !== "" && Number(txt.replace(/\s/g, "").replace(",", ".")) === def.bonusAttendu) return;
           lignes.push(Object.assign({}, base, { situation: "Bonus erroné", bonus: txt === "" ? "(vide)" : txt }));
         });
@@ -1068,7 +1085,8 @@ function evaluerControle(choix) {
     });
     const nb = function (sit) { return lignes.filter(function (l) { return l.situation === sit; }).length; };
     return { erreur: null, diag: diag, lignes: lignes,
-      recap: { ecartes: Object.keys(horsCriteres).filter(function (k) { return !attendus[k]; }).length, combis: cles.length, attendues: cles.length * origines.length, manquants: nb("Manquant"), errones: nb("Bonus erroné"),
+      recap: { ecartes: Object.keys(horsCriteres).filter(function (k) { return !attendus[k]; }).length, combis: cles.length, attendues: cles.length * origines.length,
+               ignorees: ignorees, manquants: nb("Manquant"), errones: nb("Bonus erroné"), departements: nb("Département erroné"),
                etabs: new Set(cles.map(function (k) { return attendus[k].uai; })).size } };
   });
 }
@@ -1160,8 +1178,9 @@ async function ouvrirControleRegle(entree, choix, c, liste) {
       $("alerteCtrl").appendChild(h("div", "recap" + (r.lignes.length ? " ko" : ""),
         pluriel(rc.combis, "formation") + " d'accueil contrôlée" + (rc.combis > 1 ? "s" : "") + " (" + pluriel(rc.etabs, "établissement") + ") — offres retenues : " + def.criteres +
         (rc.ecartes ? " (" + pluriel(rc.ecartes, "combinaison écartée", "combinaisons écartées") + ")" : "") +
-        " — " + rc.attendues + " lignes attendues dans Rapprochement : " +
-        (r.lignes.length ? pluriel(rc.manquants, "ligne manquante", "lignes manquantes") + ", " + pluriel(rc.errones, "bonus erroné") : "aucune anomalie") + "."));
+        " — " + rc.attendues + " lignes attendues dans Rapprochement (code de spécialité « " + def.codeSpecialite + " »" +
+        (rc.ignorees ? " ; " + pluriel(rc.ignorees, "ligne ignorée", "lignes ignorées") : "") + ") : " +
+        (r.lignes.length ? pluriel(rc.manquants, "ligne manquante", "lignes manquantes") + ", " + pluriel(rc.errones, "bonus erroné") + ", " + pluriel(rc.departements, "département erroné", "départements erronés") : "aucune anomalie") + "."));
     }
     if (r.erreur) { $("filtreBloc").classList.add("cache"); $("compteurCtrl").textContent = r.aucuneOffre ? "Aucune offre concernée" : "Contrôle impossible"; }
     else dessinerCtrl();
