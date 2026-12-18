@@ -96,6 +96,16 @@
   .entree.ouvert { box-shadow: 0 0 0 2px var(--accent); }
   .panneau { margin-top: 14px; padding: 12px 14px 14px; border-radius: 14px; border: 1px solid var(--border); border-left: 5px solid var(--accent); background: rgba(255,255,255,.65); }
   .panneau-titre { font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+  .info { background: var(--c6); border: 1px solid var(--c6b); border-radius: 10px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .info button, .plus { font: inherit; font-size: .8rem; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--c6b); background: var(--card); color: var(--text); cursor: pointer; }
+  .info button:hover, .plus:hover { border-color: var(--accent); }
+  .plus { display: block; margin: 14px auto 0; border-color: var(--border); }
+  table.ctab th.tri { cursor: pointer; user-select: none; white-space: nowrap; }
+  table.ctab th.tri:hover { background: var(--c3); }
+  table.ctab th .fleche { color: var(--muted); font-size: .7rem; }
+  table.ctab tr.ok td { background: #f2fbf5; }
+  table.ctab td.casev { text-align: center; vertical-align: middle; }
+  table.ctab td.casev input { width: 18px; height: 18px; accent-color: #7fc79a; cursor: pointer; }
   .recap { background: var(--c1); border: 1px solid var(--c1b); border-radius: 10px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; }
   .recap.ko { background: var(--c2); border-color: var(--c2b); }
   #choixSous .entree { padding: 14px 16px; font-size: .92rem; }
@@ -197,7 +207,7 @@
   <div class="barre">
     <button class="retour" id="retourCtrl">← Retour</button>
     <h2 id="titreCtrl"></h2>
-    <input id="rechercheCtrl" type="search" placeholder="Rechercher un élève, un établissement…">
+    <input id="rechercheCtrl" type="search" placeholder="Rechercher…">
     <span id="compteurCtrl"></span>
   </div>
   <div class="onglets" id="ongletsCtrl"></div>
@@ -251,7 +261,7 @@ const SOUS_CHOIX_NOMENCLATURES = [
   { label: "Carte des formations", tableId: null, vue: null },
   { label: "Rapprochements étab", sousmenu: [
     { label: "Bonus RANA",           controle: "bonus_rana" },
-    { label: "Bonus départementaux", tableId: null, vue: null },
+    { label: "Bonus départementaux", controle: "bonus_dep" },
     { label: "2nde pro - 1ère pro",  tableId: null, vue: null }
   ] },
   { label: "Filière", sousmenu: [
@@ -364,9 +374,36 @@ const CHAMPS_RAPPROCHEMENT = [
   { cle: "bonus",    nom: "Bonus", col: null, motifs: ["bonus"], exclure: [] }
 ];
 
+// Colonnes de la table Rapprochement pour la liste « Bonus départementaux » (+ colonne Oui/Non « Vérifié » facultative).
+const CHAMPS_RAPP_BD = CHAMPS_RAPPROCHEMENT.concat([
+  { cle: "verifie", nom: "Vérifié (Oui/Non)", col: null, facultatif: true, motifs: ["verifie", "verifiee", "verification"], exclure: [] }
+]);
+const COLONNES_BD = [
+  { cle: "idAcc",   titre: "Identifiant établissement d'accueil" },
+  { cle: "mnemo",   titre: "Mnémonique formation d'accueil", rendu: "code" },
+  { cle: "codeSpe", titre: "Code de spécialité", rendu: "code" },
+  { cle: "idOri",   titre: "Identifiant établissement d'origine" },
+  { cle: "bonus",   titre: "Bonus", rendu: "bonus" },
+  { cle: "verifie", titre: "Vérifié", rendu: "case" }
+];
+
 // Règles de contrôle. Chaque établissement d'accueil (UAI) de Offres_de_formation ayant l'un des mnémoniques doit figurer
 // dans Rapprochement, pour chaque identifiant d'origine de la liste, avec le bonus attendu.
 const CONTROLES_REGLES = {
+  // Liste lisible des lignes de Rapprochement à vérifier à la main (case « Vérifié », filtre, tri des colonnes).
+  "bonus_dep": {
+    type: "liste",
+    libelle: "Rapprochement",
+    etiquette: "Table : Rapprochement",
+    tables: { rapprochement: ["Rapprochement", "Rapprochements"] },
+    champs: CHAMPS_RAPP_BD,
+    // Lignes retenues : 2NDPRO avec un code de spécialité différent de « $ », 2-STHR et 2-GT (tous codes).
+    regles: [ { mnemo: "2NDPRO", speDifferentDe: "$" }, { mnemo: "2-STHR" }, { mnemo: "2-GT" } ],
+    texteBouton: function (r) {
+      const nv = r.lignes.filter(function (l) { return !l.verifie; }).length;
+      return "📋 " + pluriel(r.lignes.length, "ligne") + " · " + nv + " à vérifier";
+    }
+  },
   "bonus_rana": {
     libelle: "Offres_de_formation ↔ Rapprochement",
     tables: { offres: ["Offres_de_formation", "Offres de formation"], rapprochement: ["Rapprochement", "Rapprochements"] },
@@ -883,7 +920,7 @@ function ouvrirSousMenu(entree, c, cheminInitial) {
     const el = h("button", "entree " + entree.classe + (actif ? "" : " inactif"), ch.label);
     el.type = "button";
     appliquerTeinte(el, entree.classe, i, liste.length);
-    el.appendChild(h("small", null, ch.controle ? "Contrôle : " + CONTROLES_REGLES[ch.controle].libelle : (ch.tableId ? "Table : " + ch.tableId : "Table à préciser")));
+    el.appendChild(h("small", null, ch.controle ? (CONTROLES_REGLES[ch.controle].etiquette || "Contrôle : " + CONTROLES_REGLES[ch.controle].libelle) : (ch.tableId ? "Table : " + ch.tableId : "Table à préciser")));
     if (!actif) return el;
     el.addEventListener("click", function () {
       const sauve = etat.chemin.slice();
@@ -900,6 +937,7 @@ function ouvrirSousMenu(entree, c, cheminInitial) {
         nbs.innerHTML = "";
         if (r.aucuneOffre) nbs.appendChild(h("span", "att", "Aucune offre concernée"));
         else if (r.erreur) nbs.appendChild(h("span", "att", "Contrôle impossible"));
+        else if (CONTROLES_REGLES[ch.controle].texteBouton) nbs.appendChild(h("span", null, CONTROLES_REGLES[ch.controle].texteBouton(r)));
         else if (!r.lignes.length) nbs.appendChild(h("span", null, "✅ Aucune anomalie"));
         else nbs.appendChild(h("span", null, "⚠ " + pluriel(r.lignes.length, "anomalie")));
       }).catch(function () {
@@ -1011,6 +1049,7 @@ const normOri = function (v) { const t = String(v || "").replace(/\s+/g, ""); re
 function evaluerControle(choix) {
   return memo("r:" + choix.controle, async function () {
     const def = CONTROLES_REGLES[choix.controle];
+    if (def.type === "liste") return evaluerListe(def);
     const ids = await Promise.all([resoudreTable(def.tables.offres), resoudreTable(def.tables.rapprochement)]);
     const res = await Promise.all([chargerColonnes(ids[0], def.champsOffres), chargerColonnes(ids[1], def.champsRapp)]);
     const O = res[0], R = res[1];
@@ -1091,6 +1130,46 @@ function evaluerControle(choix) {
   });
 }
 
+// Case « Vérifié » enregistrée localement (navigateur) quand la table n'a pas de colonne Oui/Non « Vérifié ».
+function lireVerifLocal(tableId) {
+  try { const t = localStorage.getItem("verif:" + tableId); return new Set(t ? JSON.parse(t) : []); } catch (e) { return new Set(); }
+}
+function ecrireVerifLocal(tableId, ids) {
+  try { localStorage.setItem("verif:" + tableId, JSON.stringify(Array.from(ids))); return true; } catch (e) { return false; }
+}
+
+// Liste des lignes de Rapprochement à vérifier (règles : def.regles). Renvoie { erreur, diag, lignes, recap }.
+async function evaluerListe(def) {
+  const id = await resoudreTable(def.tables.rapprochement);
+  const R = await chargerColonnes(id, def.champs);
+  const diag = [], manquantes = [];
+  def.champs.forEach(function (ch) {
+    const m = R.cols[ch.cle];
+    diag.push(id + " — " + ch.nom + " ← " + (m ? m.label + (m.type ? " (" + m.type + ")" : "") : (ch.facultatif ? "non trouvée (facultative)" : "NON TROUVÉE")));
+    if (!m && !ch.facultatif) manquantes.push(id + " : " + ch.nom);
+  });
+  if (manquantes.length) return { erreur: "Colonnes introuvables : " + manquantes.join(" ; ") + ". Indiquez leur libellé exact (champ « col » de CHAMPS_RAPPROCHEMENT).", diag: diag, lignes: [], recap: null };
+
+  const colV = R.cols.verifie;
+  const grist = !!(colV && colV.type === "Bool");
+  const locaux = grist ? null : lireVerifLocal(id);
+  const lignes = [];
+  (R.data.id || []).forEach(function (rowId, i) {
+    const mn = normMn(R.valeur("mnemoAcc", i)), spe = String(R.valeur("codeSpe", i)).trim();
+    const retenue = def.regles.some(function (r) { return r.mnemo === mn && (r.speDifferentDe === undefined || spe !== r.speDifferentDe); });
+    if (!retenue) return;
+    lignes.push({
+      rowId: rowId, idAcc: String(R.valeur("idAcc", i)).trim(), mnemo: String(R.valeur("mnemoAcc", i)).trim(), codeSpe: spe,
+      idOri: String(R.valeur("idOri", i)).trim(), bonus: String(R.valeur("bonus", i)).trim(),
+      verifie: grist ? !!R.data[colV.colId][i] : locaux.has(rowId)
+    });
+  });
+  const cmp = function (a, b) { return String(a).localeCompare(String(b), "fr", { numeric: true }); };
+  lignes.sort(function (a, b) { return cmp(a.idAcc, b.idAcc) || cmp(a.mnemo, b.mnemo) || cmp(a.codeSpe, b.codeSpe) || cmp(a.idOri, b.idOri); });
+  return { erreur: null, diag: diag, lignes: lignes,
+    recap: { tableId: id, mode: grist ? "grist" : "local", colId: grist ? colV.colId : null, labelCol: colV ? colV.label : "", colonneNonBool: !!(colV && !grist) } };
+}
+
 function compterDistincts(lignes, cle) {
   return new Set(lignes.map(function (l) { return l[cle]; }).filter(function (v) { return v; })).size;
 }
@@ -1110,6 +1189,7 @@ function precharger() {
 async function ouvrirControles(entree, choix, c, liste) {
   liste = liste || entree.sousmenu;
   vueOuverte = true;
+  bd.actif = false;
   ctrlCfg = VUES_CTRL[choix.vue];
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
@@ -1147,10 +1227,202 @@ async function ouvrirControles(entree, choix, c, liste) {
   }
 }
 
+// État de la liste « à vérifier » (Bonus départementaux)
+const bd = { actif: false, ctx: null, lignes: [], mode: "local", tableId: "", colId: null, labelCol: "", colonneNonBool: false,
+             filtre: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "" };
+
+async function ouvrirListeVerif(entree, choix, c, liste) {
+  liste = liste || entree.sousmenu;
+  vueOuverte = true;
+  const def = CONTROLES_REGLES[choix.controle];
+  const jeton = ++ctrlJeton;
+  bd.actif = true; bd.ctx = { entree: entree, choix: choix, c: c, liste: liste };
+  bd.lignes = []; bd.filtre = "toutes"; bd.tri = { cle: "idAcc", dir: 1 }; bd.limite = 300; bd.confirmer = false; bd.message = "";
+  montrer("vueCtrl");
+  dessinerOnglets(entree, choix, c, liste);
+  $("titreCtrl").textContent = choix.label + " — " + def.libelle;
+  $("rechercheCtrl").value = "";
+  $("compteurCtrl").textContent = "Chargement…";
+  $("listeCtrl").innerHTML = "";
+  $("chipsChg").innerHTML = "";
+  $("alerteCtrl").innerHTML = "";
+  $("diagCtrl").innerHTML = "";
+  $("filtreLib").textContent = "Vérifié :";
+  $("filtreBloc").classList.remove("cache");
+  try {
+    const r = await evaluerControle(choix);
+    if (jeton !== ctrlJeton) return;
+    r.diag.forEach(function (t) { $("diagCtrl").appendChild(h("li", null, t)); });
+    if (r.erreur) {
+      $("filtreBloc").classList.add("cache");
+      $("alerteCtrl").appendChild(h("div", "alerte", r.erreur));
+      $("compteurCtrl").textContent = "Contrôle impossible";
+      return;
+    }
+    bd.lignes = r.lignes; bd.mode = r.recap.mode; bd.tableId = r.recap.tableId; bd.colId = r.recap.colId;
+    bd.labelCol = r.recap.labelCol; bd.colonneNonBool = r.recap.colonneNonBool;
+    dessinerListeVerif();
+  } catch (err) {
+    console.error(err);
+    if (jeton !== ctrlJeton) return;
+    $("compteurCtrl").textContent = "Lecture impossible : " + (err && err.message ? err.message : "table Rapprochement");
+  }
+}
+
+// Coche / décoche « Vérifié » : colonne Oui/Non de Rapprochement si elle existe, sinon mémoire du navigateur.
+async function basculerVerif(l, valeur) {
+  const avant = l.verifie;
+  l.verifie = valeur;
+  bd.message = "";
+  try {
+    if (bd.mode === "grist") {
+      const upd = {}; upd[bd.colId] = valeur;
+      await grist.docApi.applyUserActions([["UpdateRecord", bd.tableId, l.rowId, upd]]);
+      delete cacheLectures["t:" + bd.tableId];   // la lecture en cache est désormais périmée
+    } else if (!ecrireVerifLocal(bd.tableId, new Set(bd.lignes.filter(function (x) { return x.verifie; }).map(function (x) { return x.rowId; })))) {
+      bd.message = "Ce navigateur refuse l'enregistrement local : la coche n'est conservée que jusqu'à la fermeture de la page.";
+    }
+  } catch (e) {
+    l.verifie = avant;
+    bd.message = "Enregistrement impossible : " + (e && e.message ? e.message : e);
+  }
+  dessinerListeVerif();
+}
+
+// Crée la colonne Oui/Non « Vérifié » dans Rapprochement (action explicitement confirmée) et y reporte les coches locales.
+async function creerColonneVerifie() {
+  bd.confirmer = false;
+  bd.message = "";
+  const ctx = bd.ctx, deja = bd.lignes.filter(function (l) { return l.verifie; }).map(function (l) { return l.rowId; });
+  try {
+    const res = await grist.docApi.applyUserActions([["AddColumn", bd.tableId, "Verifie", { type: "Bool", label: "Vérifié", isFormula: false }]]);
+    const rv = res && res.retValues && res.retValues[0];
+    const colId = (rv && rv.colId) || "Verifie";
+    if (deja.length) {
+      const vals = {}; vals[colId] = deja.map(function () { return true; });
+      await grist.docApi.applyUserActions([["BulkUpdateRecord", bd.tableId, deja, vals]]);
+    }
+    try { localStorage.removeItem("verif:" + bd.tableId); } catch (e) { /* sans effet */ }
+    ["t:_grist_Tables_column", "t:" + bd.tableId, "r:" + ctx.choix.controle].forEach(function (k) { delete cacheLectures[k]; });
+    ouvrirListeVerif(ctx.entree, ctx.choix, ctx.c, ctx.liste);
+  } catch (e) {
+    bd.message = "Création de la colonne impossible : " + (e && e.message ? e.message : e);
+    dessinerListeVerif();
+  }
+}
+
+function dessinerListeVerif() {
+  const L = bd.lignes;
+  const q = norm($("rechercheCtrl").value);
+  const defil = document.scrollingElement || document.documentElement;
+  const pos = defil.scrollTop;
+
+  // Information sur l'enregistrement des coches
+  const al = $("alerteCtrl");
+  al.innerHTML = "";
+  if (bd.mode === "grist") {
+    al.appendChild(h("div", "recap", "Les cases « Vérifié » sont enregistrées dans la colonne « " + bd.labelCol + " » de la table Rapprochement : elles sont partagées avec les autres utilisateurs."));
+  } else {
+    const info = h("div", "info");
+    info.appendChild(h("span", null, "Les cases « Vérifié » ne sont conservées que dans ce navigateur." + (bd.colonneNonBool ? " Une colonne « Vérifié » existe dans Rapprochement mais n'est pas de type Oui/Non." : "")));
+    if (!bd.colonneNonBool) {
+      if (!bd.confirmer) {
+        const b = h("button", null, "Partager : créer la colonne « Vérifié » dans Rapprochement");
+        b.type = "button";
+        b.addEventListener("click", function () { bd.confirmer = true; dessinerListeVerif(); });
+        info.appendChild(b);
+      } else {
+        info.appendChild(h("span", null, "Ajouter une colonne Oui/Non « Vérifié » à la table Rapprochement ?"));
+        const ok = h("button", null, "Confirmer"), non = h("button", null, "Annuler");
+        ok.type = non.type = "button";
+        ok.addEventListener("click", creerColonneVerifie);
+        non.addEventListener("click", function () { bd.confirmer = false; dessinerListeVerif(); });
+        info.appendChild(ok); info.appendChild(non);
+      }
+    }
+    al.appendChild(info);
+  }
+  if (bd.message) al.appendChild(h("div", "alerte", bd.message));
+
+  // Filtre Vérifié / Non vérifié
+  const nbOui = L.filter(function (l) { return l.verifie; }).length;
+  const chips = $("chipsChg");
+  chips.innerHTML = "";
+  [["toutes", "Toutes", L.length, "t-tous"], ["oui", "✅ Vérifiées", nbOui, "t0"], ["non", "⬜ Non vérifiées", L.length - nbOui, "t1"]].forEach(function (d) {
+    const b = h("button", "chip " + d[3] + (bd.filtre === d[0] ? " on" : ""), d[1]);
+    b.type = "button";
+    b.appendChild(h("b", null, d[2]));
+    b.addEventListener("click", function () { bd.filtre = d[0]; bd.limite = 300; dessinerListeVerif(); });
+    chips.appendChild(b);
+  });
+
+  // Filtre, recherche et tri
+  const cle = bd.tri.cle, dir = bd.tri.dir;
+  const vus = L.filter(function (l) {
+    if (bd.filtre === "oui" && !l.verifie) return false;
+    if (bd.filtre === "non" && l.verifie) return false;
+    return !q || norm([l.idAcc, l.mnemo, l.codeSpe, l.idOri, l.bonus].join(" ")).indexOf(q) !== -1;
+  }).sort(function (a, b) {
+    if (cle === "verifie") return ((a.verifie ? 1 : 0) - (b.verifie ? 1 : 0)) * dir;
+    return String(a[cle]).localeCompare(String(b[cle]), "fr", { numeric: true }) * dir;
+  });
+
+  const liste = $("listeCtrl");
+  liste.innerHTML = "";
+  if (!vus.length) {
+    liste.appendChild(h("div", "vide", L.length ? "Aucune ligne ne correspond aux filtres." : "Aucune ligne de Rapprochement concernée (2NDPRO avec un code de spécialité différent de « $ », 2-STHR, 2-GT)."));
+  } else {
+    const dt = h("div", "ctab-defil"), t = h("table", "ctab");
+    const hr = t.createTHead().insertRow();
+    COLONNES_BD.forEach(function (col) {
+      const th = h("th", "tri", col.titre);
+      th.appendChild(h("span", "fleche", cle === col.cle ? (dir === 1 ? " ▲" : " ▼") : " ↕"));
+      th.title = "Trier par cette colonne";
+      th.addEventListener("click", function () {
+        bd.tri = { cle: col.cle, dir: bd.tri.cle === col.cle ? -bd.tri.dir : 1 };
+        bd.limite = 300;
+        dessinerListeVerif();
+      });
+      hr.appendChild(th);
+    });
+    const tb = t.createTBody();
+    vus.slice(0, bd.limite).forEach(function (l) {
+      const tr = tb.insertRow();
+      if (l.verifie) tr.className = "ok";
+      COLONNES_BD.forEach(function (col) {
+        const td = tr.insertCell();
+        if (col.rendu === "case") {
+          td.className = "casev";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = l.verifie;
+          cb.title = "Vérifié (oui / non)";
+          cb.addEventListener("change", function () { basculerVerif(l, cb.checked); });
+          td.appendChild(cb);
+        } else {
+          remplirCellule(td, col, l);
+        }
+      });
+    });
+    dt.appendChild(t);
+    liste.appendChild(dt);
+    if (vus.length > bd.limite) {
+      const plus = h("button", "plus", "Afficher " + Math.min(300, vus.length - bd.limite) + " lignes de plus (" + (vus.length - bd.limite) + " restantes)");
+      plus.type = "button";
+      plus.addEventListener("click", function () { bd.limite += 300; dessinerListeVerif(); });
+      liste.appendChild(plus);
+    }
+  }
+  $("compteurCtrl").textContent = vus.length + " / " + L.length + " ligne(s)";
+  defil.scrollTop = pos;
+}
+
 async function ouvrirControleRegle(entree, choix, c, liste) {
   liste = liste || entree.sousmenu;
   vueOuverte = true;
   const def = CONTROLES_REGLES[choix.controle];
+  if (def.type === "liste") return ouvrirListeVerif(entree, choix, c, liste);
+  bd.actif = false;
   ctrlCfg = def.cfg;
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
@@ -1346,7 +1618,7 @@ function dessinerCtrl() {
   });
   $("compteurCtrl").textContent = vus.length + " / " + ctrlLignes.length + " " + (cfg.uniteCompteur || "ligne(s)");
 }
-$("rechercheCtrl").addEventListener("input", dessinerCtrl);
+$("rechercheCtrl").addEventListener("input", function () { if (bd.actif) { bd.limite = 300; dessinerListeVerif(); } else dessinerCtrl(); });
 </script>
 </body>
 </html>
