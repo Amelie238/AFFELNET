@@ -3,1107 +3,1255 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Widget AFFELNET – Accès aux contrôles</title>
-<!-- Fichier à placer dans le dépôt GitHub, à côté de index.html -->
-<script src="./grist-plugin-api.js"></script>
+<title>Brochure – Remplissage des présents (fin T1)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <style>
-  :root {
-    --bg: #fbf9ff; --card: #ffffff; --text: #3d3a4f; --muted: #8b88a0;
-    --border: #e6e1f2; --accent: #b9a7f0; --accent-soft: #efeafd;
-    --c1: #dff3ea; --c1b: #a9dcc3;
-    --c2: #fde9d9; --c2b: #f5c6a0;
-    --c3: #dfeefb; --c3b: #a8cdee;
-    --c4: #fbe3ee; --c4b: #efb4cf;
-    --c5: #ece6fb; --c5b: #c9bbf0;
-    --c6: #fdf5cf; --c6b: #ecd98a;
-    --ok: #dff3ea; --okt: #2f7a5a;
-    --att: #fdf0d5; --attt: #9a6b12;
-    --ko: #fbe0e4; --kot: #a23b52;
-    --neutre: #eceaf3; --neutret: #6b6880;
-  }
+  :root { --bg:#fff; --fg:#1f2933; --muted:#667085; --line:#e4e7ec; --accent:#2563eb; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --soft:#f6f8fa; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
-  h1 { font-size: 1.05rem; margin: 0 0 12px; font-weight: 600; }
-  .cache { display: none !important; }
-
-  /* ---------- Accueil ---------- */
-  #grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-  .carte { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(120,100,180,.06); }
-  .carte { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), var(--card) 60%); }
-  .case { font-weight: 600; }
-  .entrees { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-  .entree { display: block; width: 100%; text-align: left; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid; font-size: .85rem; line-height: 1.3; color: var(--text); cursor: pointer; transition: transform .08s ease, box-shadow .08s ease; }
-  .entree:hover:not(.inactif) { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,.08); }
-  .entree small { display: block; color: var(--muted); margin-top: 2px; font-size: .72rem; }
-  .entree.e1 { background: var(--c1); border-color: var(--c1b); }
-  .entree.e2 { background: var(--c2); border-color: var(--c2b); }
-  .entree.e3 { background: var(--c3); border-color: var(--c3b); }
-  .entree.e4 { background: var(--c4); border-color: var(--c4b); }
-  .entree.e5 { background: var(--c5); border-color: var(--c5b); }
-  .entree.e6 { background: var(--c6); border-color: var(--c6b); }
-  .entree.inactif { opacity: .6; cursor: default; border-style: dashed; }
-  .entree.nc { opacity: .65; }
-
-  /* ---------- Barre commune des vues ---------- */
-  .barre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .barre h2 { font-size: .98rem; margin: 0; flex: 1 1 200px; font-weight: 600; }
-  button.retour, #recherche, #rechercheAff, #rechercheCtrl { font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
-  button.retour { cursor: pointer; background: var(--accent-soft); }
-  button.retour:hover { border-color: var(--accent); }
-  #recherche, #rechercheAff, #rechercheCtrl { min-width: 220px; }
-  #compteur { color: var(--muted); font-size: .8rem; }
-
-  /* ---------- Vue tableau générique ---------- */
-  .defil { overflow: auto; max-height: calc(100vh - 110px); border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
-  table { border-collapse: collapse; width: 100%; font-size: .8rem; }
-  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  th { position: sticky; top: 0; background: var(--accent-soft); font-weight: 600; }
-  tr:hover td { background: #faf8ff; }
-
-  /* ---------- Vue Affectation ---------- */
-  .puces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .puce { font-size: .78rem; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--border); }
-  .puce b { font-weight: 700; }
-  #listeAff { display: flex; flex-direction: column; gap: 12px; }
-  details.ville { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 2px 8px rgba(120,100,180,.05); }
-  details.ville > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; background: var(--c3); border-radius: 14px; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
-  details.ville[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  details.ville > summary::-webkit-details-marker { display: none; }
-  .nbville { font-weight: 400; font-size: .8rem; color: var(--muted); }
-  .etab { padding: 10px 14px 4px; }
-  .etabtete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
-  .etabnom { font-weight: 600; font-size: .9rem; }
-  .uai { font-family: Consolas, monospace; font-size: .72rem; padding: 2px 8px; border-radius: 8px; background: var(--c4); border: 1px solid var(--c4b); }
-  .cand { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(200px, 2fr) auto; gap: 8px 14px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); font-size: .82rem; }
-  .cand:first-of-type { border-top: none; }
-  .candnom { font-weight: 600; }
-  .formations { color: var(--muted); font-size: .78rem; line-height: 1.35; }
-  .formations .fl { color: var(--text); }
-  .badge { font-size: .74rem; padding: 3px 10px; border-radius: 999px; white-space: nowrap; font-weight: 600; }
-  .badge.ok { background: var(--ok); color: var(--okt); }
-  .badge.att { background: var(--att); color: var(--attt); }
-  .badge.ko { background: var(--ko); color: var(--kot); }
-  .badge.neutre { background: var(--neutre); color: var(--neutret); }
-  .vide { color: var(--muted); padding: 18px; text-align: center; font-size: .9rem; }
-  .alerte { background: var(--att); color: var(--attt); border-radius: 10px; padding: 10px 12px; font-size: .82rem; margin-bottom: 12px; }
-  details.diag { margin-top: 14px; font-size: .75rem; color: var(--muted); }
-  details.diag summary { cursor: pointer; }
-  details.diag ul { margin: 6px 0 0; padding-left: 18px; }
-  @media (max-width: 640px) { .cand { grid-template-columns: 1fr; } }
-
-  /* ---------- Sous-menu ---------- */
-  #choixSous { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-  #choixSous .entree { padding: 14px 16px; font-size: .92rem; }
-  .sg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--c3); border-top: 1px solid var(--c3b); border-bottom: 1px solid var(--c3b); font-size: .82rem; font-weight: 600; }
-  .sg .eonb { margin-left: auto; font-weight: 400; }
-  .bonus { display: inline-block; min-width: 28px; text-align: center; padding: 2px 8px; border-radius: 8px; background: var(--c5); border: 1px solid var(--c5b); font-weight: 600; }
-  .nbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .nbs span { font-size: .76rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid var(--border); color: var(--text); }
-  .nbs .att { font-weight: 400; color: var(--muted); }
-
-  /* ---------- Onglets et compteurs des vues ---------- */
-  .onglets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .onglet { font: inherit; font-size: .82rem; padding: 7px 14px; border-radius: 999px; border: 1px solid; cursor: pointer; color: var(--text); transition: transform .08s ease, box-shadow .08s ease; }
-  .onglet:hover:not(.inactif) { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,.08); }
-  .onglet.on { font-weight: 700; box-shadow: 0 0 0 2px var(--accent); }
-  .onglet.inactif { opacity: .5; cursor: not-allowed; }
-
-  /* ---------- Vue Contrôle de la saisie des candidatures ---------- */
-  .filtreChg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
-  .filtreLib { font-size: .8rem; color: var(--muted); font-weight: 600; margin-right: 2px; }
-  #chipsChg { display: contents; }
-  .chip { font: inherit; font-size: .78rem; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; transition: transform .08s ease, box-shadow .08s ease; }
-  .chip:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,.08); }
-  .chip.on { box-shadow: 0 0 0 2px var(--accent); font-weight: 700; }
-  .chip b { font-weight: 700; margin-left: 4px; opacity: .7; }
-  .t0 { background: var(--c1); border-color: var(--c1b); }
-  .t1 { background: var(--c2); border-color: var(--c2b); }
-  .t2 { background: var(--c3); border-color: var(--c3b); }
-  .t3 { background: var(--c4); border-color: var(--c4b); }
-  .t4 { background: var(--c5); border-color: var(--c5b); }
-  .t5 { background: var(--c6); border-color: var(--c6b); }
-  .t-tous { background: var(--accent-soft); border-color: var(--accent); }
-  #listeCtrl { display: flex; flex-direction: column; gap: 14px; }
-  details.etabo { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 2px 8px rgba(120,100,180,.05); overflow: hidden; }
-  details.etabo > summary { cursor: pointer; list-style: none; padding: 11px 14px; background: linear-gradient(90deg, var(--c5), var(--c3)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-  details.etabo > summary::-webkit-details-marker { display: none; }
-  .eonom { font-weight: 600; font-size: .92rem; flex: 1 1 240px; }
-  .eocontact { display: flex; flex-wrap: wrap; gap: 8px; }
-  .eocontact a, .eocontact span { font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid var(--border); color: var(--text); text-decoration: none; }
-  .eocontact a:hover { border-color: var(--accent); }
-  .eocontact .absent { color: var(--muted); font-style: italic; }
-  .eonb { font-size: .78rem; color: var(--muted); }
-  .ctab-defil { overflow-x: auto; }
-  table.ctab { font-size: .8rem; }
-  table.ctab th { background: var(--c6); border-bottom: 1px solid var(--c6b); position: static; }
-  table.ctab td { white-space: normal; vertical-align: top; }
-  table.ctab tr:hover td { background: #faf8ff; }
-  table.ctab tr.debut td { border-top: 2px solid var(--border); }
-  table.ctab td.eleve { font-weight: 600; background: #fcfbff; }
-  .rang { display: inline-block; min-width: 24px; text-align: center; font-weight: 700; padding: 2px 6px; border-radius: 8px; background: var(--c1); border: 1px solid var(--c1b); }
-  .code { font-family: Consolas, monospace; font-size: .72rem; padding: 2px 8px; border-radius: 8px; background: var(--c4); border: 1px solid var(--c4b); white-space: nowrap; }
-  .chg { font-size: .74rem; padding: 3px 10px; border-radius: 999px; border: 1px solid; font-weight: 600; display: inline-block; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: var(--fg); background: var(--bg); margin: 0; padding: 10px; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; position: sticky; top: 0; background: #fff; padding: 4px 0; z-index: 5; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); background: var(--soft); border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #btnApply { font-size: 16px; font-weight: 700; padding: 11px 26px; border-radius: 8px; box-shadow: 0 2px 8px rgba(37,99,235,.35); }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .chip { padding: 3px 10px; border-radius: 999px; border:1px solid var(--line); background: var(--soft); cursor:pointer; user-select:none; }
+  .chip.active { background: var(--accent); color:#fff; border-color: var(--accent); }
+  .chip.bad { border-color: var(--bad); color: var(--bad); }
+  .chip.bad.active { background: var(--bad); color:#fff; }
+  #msg { margin: 6px 0; padding: 6px 10px; border-radius: 6px; display:none; }
+  #msg.info { display:block; background:#eff6ff; color:#1e40af; }
+  #msg.err { display:block; background:#fef2f2; color:var(--bad); }
+  #msg.okk { display:block; background:#f0fdf4; color:var(--ok); }
+  input[type=search], input[type=number] { font: inherit; padding: 3px 6px; border:1px solid var(--line); border-radius:6px; }
+  input[type=number] { width: 64px; }
+  input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 1050px; }
+  th, td { text-align:left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { position: sticky; top: 0; background: #fff; font-size: 12px; color: var(--muted); z-index: 1; white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent); }
+  th.sorted { color: var(--accent); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td.c { text-align: center; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; white-space:nowrap; }
+  .t-exact { background:#dcfce7; color:var(--ok); }
+  .t-code { background:#fef3c7; color:var(--warn); }
+  .t-none { background:#fee2e2; color:var(--bad); }
+  .t-manuel { background:#e0e7ff; color:#3730a3; }
+  .t-verif { background:#ffedd5; color:#c2410c; }
+  .t-cumul { background:#ede9fe; color:#6d28d9; }
+  .t-ca { background:#ccfbf1; color:#0f766e; }
+  .t-prop { background:#cffafe; color:#0e7490; }
+  tr.alert > td { background:#fffafa; }
+  tr.checked > td { background:#f0f7ff; }
+  .detail { background: var(--soft); border:1px solid var(--line); border-radius:8px; padding:8px; margin:4px 0 8px; }
+  .detail h4 { margin: 0 0 6px; font-size: 12px; }
+  .prop { display:flex; gap:8px; align-items:center; padding:4px 0; border-bottom:1px dashed var(--line); }
+  .prop:last-child { border-bottom:0; }
+  .prop .l { flex:1; }
+  .prop .s { color: var(--muted); font-size: 11px; }
+  .imp { border:1px solid var(--bad); background:#fffaf0; border-radius:8px; padding:10px; margin:8px 0; }
+  .imp h3 { margin: 0 0 6px; font-size: 13px; }
+  .imp ul { margin: 4px 0 8px 18px; padding: 0; }
+  .imp .warn { color: var(--bad); font-weight: 600; }
+  .confirm { border:1px solid var(--bad); background:#fffaf0; border-radius:8px; padding:8px 10px; margin:8px 0; }
+  .exp { border:1px solid var(--accent); background:#f5f9ff; border-radius:8px; padding:10px; margin:8px 0; }
+  .exp label { display:inline-block; min-width: 250px; margin: 2px 12px 2px 0; }
+  .muted { color: var(--muted); }
+  .diff { color: var(--warn); font-weight: 600; }
 </style>
 </head>
 <body>
+<h1>Brochure – Nb présents fin T1 (F / G / Total)</h1>
 
-<!-- Accueil : une carte par structure, avec les 4 entrées -->
-<div id="accueil">
-  <h1>Accès aux contrôles par structure</h1>
-  <div id="grille"></div>
+<div class="bar">
+  <button id="btnApply" class="primary" disabled>Remplir la table : 0 ligne cochée</button>
+  <input type="search" id="search" placeholder="Filtrer : plusieurs mots possibles (ex. 024 2NDE GENERALE)" size="44">
+  <label><input type="checkbox" id="chkHide"> Masquer les effectifs de présents déjà complétés</label>
 </div>
-
-<!-- Vue tableau générique -->
-<div id="vueTable" class="cache">
-  <div class="barre">
-    <button class="retour" id="retour">← Retour</button>
-    <h2 id="titreTable"></h2>
-    <input id="recherche" type="search" placeholder="Rechercher…">
-    <span id="compteur"></span>
-  </div>
-  <div class="defil"><table id="tableau"></table></div>
+<div class="bar" id="verBar" style="position:static"><b>Vérifications :</b>
+  <button data-view="verif1">🔎 1 · AFFECTATION : effectifs non renseignés</button>
+  <button data-view="verif2">🔎 2 · CONSTAT-1 / CONSTAT-2 / CONSTAT-A : lignes non utilisées</button>
+  <button data-view="main">↩ Tableau principal</button>
 </div>
-
-<!-- Vue Affectation -->
-<div id="vueAff" class="cache">
-  <div class="barre">
-    <button class="retour" id="retourAff">← Retour</button>
-    <h2 id="titreAff"></h2>
-    <input id="rechercheAff" type="search" placeholder="Rechercher un candidat, une ville…">
-    <span id="compteurAff"></span>
-  </div>
-  <div id="alerteAff"></div>
-  <div class="puces" id="puces"></div>
-  <div id="listeAff"></div>
-  <details class="diag"><summary>Colonnes utilisées</summary><ul id="diag"></ul></details>
-</div>
-
-<!-- Sous-menu de « Contrôle de la saisie des candidatures » -->
-<div id="vueSous" class="cache">
-  <div class="barre">
-    <button class="retour" id="retourSous">← Retour</button>
-    <h2 id="titreSous"></h2>
-  </div>
-  <div id="choixSous"></div>
-</div>
-
-<!-- Vues groupées par établissement d'origine -->
-<div id="vueCtrl" class="cache">
-  <div class="barre">
-    <button class="retour" id="retourCtrl">← Retour</button>
-    <h2 id="titreCtrl"></h2>
-    <input id="rechercheCtrl" type="search" placeholder="Rechercher un élève, un établissement…">
-    <span id="compteurCtrl"></span>
-  </div>
-  <div class="onglets" id="ongletsCtrl"></div>
-  <div id="alerteCtrl"></div>
-  <div class="filtreChg" id="filtreBloc"><span class="filtreLib" id="filtreLib">Changement :</span><span id="chipsChg"></span></div>
-  <div id="listeCtrl"></div>
-  <details class="diag"><summary>Colonnes utilisées</summary><ul id="diagCtrl"></ul></details>
-</div>
+<div class="bar" id="impBar" style="position:static"><b>Excel :</b> <span class="muted">📥 remplacer la table par un fichier · 📤 exporter</span></div>
+<div id="impPanel"></div>
+<div id="expPanel"></div>
+<div id="msg"></div>
+<div class="chips" id="chips"></div>
+<div class="wrap" id="out"></div>
+<div class="wrap" id="verPanel" style="display:none"></div>
 
 <script>
-/* ================== CONFIGURATION ================== */
-
-// Structures affichées sur l'accueil (plus aucun lien avec la table « Utilisateurs »).
-// "valeurs" : valeurs de la colonne « Service en charge du traitement » qui rattachent un candidat à cette case.
-const CASES = [
-  { label: "SRAIOLDS", valeurs: ["SAIO", "SRAIOLDS"] },
-  { label: "DRAAF",    valeurs: ["DRAAF"] },
-  { label: "DSDEN 24", valeurs: ["DSDEN 24"] },
-  { label: "DSDEN 33", valeurs: ["DSDEN 33"] },
-  { label: "DSDEN 40", valeurs: ["DSDEN 40"] },
-  { label: "DSDEN 47", valeurs: ["DSDEN 47"] },
-  { label: "DSDEN 64", valeurs: ["DSDEN 64"] }
-];
-
-// Entrées affichées dans chaque carte.
-// rendu : "affectation" = vue mise en forme (filtrée selon le service en charge) ; "sousmenu" = page de choix (voir SOUS_CHOIX) ; "tableau" = tableau simple.
-// tableId : identifiant Grist de la table (sans tiret). null = table pas encore précisée.
-// Choix proposés quand on clique sur « Contrôle de la saisie des candidatures (avril - juin) ».
-// vue : clé de VUES_CTRL (mise en forme). tableId null = table pas encore précisée.
-const SOUS_CHOIX = [
-  { classe: "e1", label: "2nde pro sans saisie",          tableId: "CONTROLES_2PRO_SANS_SAISIE", vue: "2pro" },
-  { classe: "e2", label: "2nde pro sans avis CE",         tableId: "CONTROLES_2PRO_SANS_AVIS",   vue: "2pro_sans_avis" },
-  { classe: "e3", label: "Erreurs saisies 1ère",          tableId: "CONTROLES_1ERE",             vue: "1ere" },
-  { classe: "e4", label: "Motifs de dérog saisis à tort", tableId: null,                         vue: null }
-];
-
-// Choix proposés quand on clique sur « Contrôle de l'admission (juin) ».
-// tableId null = table pas encore précisée : à renseigner (tableId + vue) au fur et à mesure.
-const SOUS_CHOIX_ADMISSION = [
-  { classe: "e1", label: "Montants non affectés en 1ère Pro",         tableId: "AFFECTATION_1ERE_PRO",     vue: "aff_pro" },
-  { classe: "e2", label: "Montants non affectés en 1ère Techno",      tableId: "AFFECTATION_1ERE_TECHNO",  vue: "aff_techno" },
-  { classe: "e3", label: "Élèves du secteur non affectés en 2nde GT", tableId: null, vue: null },
-  { classe: "e4", label: "Redoublants non affectés",                  tableId: null, vue: null },
-  { classe: "e5", label: "2nde pro refusés sur tous leurs vœux",      tableId: null, vue: null },
-  { classe: "e6", label: "Avis DSDEN Emménagement",                   tableId: null, vue: null }
-];
-
-// Choix proposés quand on clique sur « Contrôle de la saisie des nomenclatures (février - avril) ».
-// Un choix peut contenir lui-même un sousmenu (sous-sous-menus). tableId null = table pas encore précisée.
-const SOUS_CHOIX_NOMENCLATURES = [
-  { label: "Carte des formations", tableId: null, vue: null },
-  { label: "Rapprochements étab", sousmenu: [
-    { label: "Bonus RANA",           tableId: null, vue: null },
-    { label: "Bonus départementaux", tableId: null, vue: null },
-    { label: "2nde pro - 1ère pro",  tableId: null, vue: null }
-  ] },
-  { label: "Filière", sousmenu: [
-    { label: "3e prépa métiers vers CAP et 2nde Pro",  tableId: null, vue: null },
-    { label: "3e Segpa vers CAP",                      tableId: null, vue: null },
-    { label: "2-GT vers 1ère pro",                     tableId: null, vue: null },
-    { label: "2nde pro vers 1ère pro même famille",    tableId: null, vue: null }
-  ] },
-  { label: "Montées pédagogiques", tableId: null, vue: null }
-];
-
-const ENTREES = [
-  { classe: "e1", label: "Contrôle de la saisie des nomenclatures (février - avril)",         tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX_NOMENCLATURES },
-  { classe: "e2", label: "Contrôle de la saisie des candidatures (avril - juin)",             tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX },
-  { classe: "e3", label: "Contrôle de l'admission (juin)",                                    tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX_ADMISSION },
-  { classe: "e4", label: "Saisie des places vacantes - Tours suivants (juillet - septembre)", tableId: null,               rendu: "tableau" }
-];
-
-// Colonnes de la table AFFECTATION_1ERE.
-// Le widget cherche chaque colonne par son libellé (motifs listés par ordre de préférence).
-// Si une colonne est mal détectée, renseignez "col" avec son libellé ou son identifiant exact.
-const CHAMPS_AFF = [
-  { cle: "ville",   nom: "Ville",               col: null, motifs: ["ville accueil", "ville etablissement", "ville"], exclure: ["origine"] },
-  { cle: "etab",    nom: "Établissement",       col: null, motifs: ["etablissement accueil", "etablissement d accueil", "etablissement", "lycee"], exclure: ["origine", "ville", "code", "uai"] },
-  { cle: "uai",     nom: "Code UAI",            col: null, motifs: ["code uai accueil", "uai accueil", "code uai", "uai"], exclure: ["origine"] },
-  { cle: "formAcc", nom: "Formation d'accueil", col: null, motifs: ["formation accueil", "formation d accueil", "formation"], exclure: ["origine"] },
-  { cle: "formOri", nom: "Formation d'origine", col: null, motifs: ["formation origine", "formation d origine"], exclure: [] },
-  { cle: "nom",     nom: "Nom",                 col: null, motifs: ["nom candidat", "nom eleve", "nom"], exclure: ["etablissement", "formation", "service", "prenom"] },
-  { cle: "prenom",  nom: "Prénom",              col: null, motifs: ["prenom candidat", "prenom eleve", "prenom"], exclure: ["etablissement", "formation"] },
-  { cle: "result",  nom: "Résultat",            col: null, motifs: ["resultat affectation", "resultat", "decision affectation", "decision", "affectation"], exclure: ["formation", "service"] },
-  { cle: "service", nom: "Service en charge du traitement", col: null, motifs: ["service en charge du traitement", "service en charge", "service"], exclure: [] }
-];
-
-// Colonnes de la table CONTROLES_1ERE (même principe de détection par libellé que ci-dessus).
-const CHAMPS_CTRL = [
-  { cle: "etabOri",   nom: "Établissement d'origine",   col: null, motifs: ["etab origine", "etablissement origine", "etablissement d origine"], exclure: ["telephone", "mel", "numero", "code", "uai"] },
-  { cle: "tel",       nom: "Téléphone établissement",   col: null, motifs: ["numero telephone etab nat eleve", "telephone etab nat eleve", "telephone"], exclure: [] },
-  { cle: "mel",       nom: "Mél établissement",         col: null, motifs: ["mel etab national eleve", "mel etab nat eleve", "mel"], exclure: [] },
-  { cle: "eleve",     nom: "Élève",                     col: null, motifs: ["eleve"], exclure: ["formation", "libelle", "etab", "telephone", "mel", "numero", "nat"] },
-  { cle: "formEleve", nom: "Libellé formation élève",   col: null, motifs: ["libelle formation eleve", "formation eleve"], exclure: [] },
-  { cle: "rang",      nom: "Rang",                      col: null, motifs: ["rang"], exclure: [] },
-  { cle: "formVoeu",  nom: "Libellé formation vœu",     col: null, motifs: ["libelle formation voeu", "formation voeu"], exclure: [] },
-  { cle: "etabAcc",   nom: "Établissement d'accueil",   col: null, motifs: ["etablissement d accueil", "etablissement accueil", "etab accueil", "libelle etablissement voeu", "etablissement voeu", "etab voeu"], exclure: ["origine", "code", "uai", "telephone", "mel", "numero", "nat"] },
-  { cle: "codeAvis",  nom: "Code avis chef étab. vœu",  col: null, motifs: ["code avis chef etab voeu", "code avis"], exclure: [] },
-  { cle: "libAvis",   nom: "Lib Avis CE",               col: null, motifs: ["lib avis ce", "libelle avis ce", "libelle avis", "avis ce"], exclure: ["code"] },
-  { cle: "chg",       nom: "Changement",                col: null, motifs: ["changement"], exclure: [] },
-  { cle: "service",   nom: "Service en charge du traitement", col: null, motifs: ["service en charge du traitement", "service en charge", "service"], exclure: [] }
-];
-
-// Colonnes de la table CONTROLES_2PRO_SANS_SAISIE.
-const CHAMPS_2PRO = [
-  CHAMPS_CTRL[0], CHAMPS_CTRL[1], CHAMPS_CTRL[2],
-  { cle: "eleve",      nom: "Élève",         col: null, motifs: ["eleve"], exclure: ["formation", "libelle", "etab", "telephone", "mel", "numero", "nat", "classe"] },
-  { cle: "classe",     nom: "Classe",        col: null, motifs: ["classe"], exclure: [] },
-  { cle: "mnemo",      nom: "Mnémonique",    col: null, motifs: ["mnemonique", "mnemo"], exclure: [] },
-  { cle: "specialite", nom: "Spécialité",    col: null, motifs: ["specialite"], exclure: [] },
-  { cle: "formation",  nom: "Libellé formation", col: null, motifs: ["libelle formation", "formation"], exclure: [] },
-  CHAMPS_CTRL[11]
-];
-
-// Colonnes de la table CONTROLES_2PRO_SANS_AVIS.
-const CHAMPS_2PRO_SANS_AVIS = [
-  CHAMPS_CTRL[0], CHAMPS_CTRL[1], CHAMPS_CTRL[2],
-  CHAMPS_2PRO[3], CHAMPS_2PRO[5], CHAMPS_2PRO[6],
-  CHAMPS_CTRL[4], CHAMPS_CTRL[5], CHAMPS_CTRL[6],
-  { cle: "etabAcc",  nom: "Etab accueil",  col: null, motifs: ["etab accueil", "etablissement d accueil", "etablissement accueil", "etab voeu", "etablissement voeu"], exclure: ["origine", "code", "uai", "telephone", "mel", "numero", "nat", "compare"] },
-  { cle: "compare",  nom: "Compare étab",  col: null, motifs: ["compare etab", "comparaison etab", "compare"], exclure: [] },
-  { cle: "libAvis",  nom: "Libellé avis chef étab", col: null, motifs: ["libelle avis chef etab", "lib avis chef etab", "libelle avis ce", "lib avis ce", "libelle avis", "avis chef etab"], exclure: ["code"] },
-  CHAMPS_CTRL[11]
-];
-
-// Colonnes de la table AFFECTATION_1ERE_PRO.
-const CHAMPS_AFF_PRO = [
-  { cle: "etabAcc", nom: "Etablissement accueil", col: null, motifs: ["etablissement accueil", "etab accueil", "etablissement d accueil"], exclure: ["origine", "code", "uai", "telephone", "mel", "numero", "nat", "compare"] },
-  CHAMPS_CTRL[6],
-  { cle: "codeVoeu", nom: "Code vœu", col: null, motifs: ["code voeu"], exclure: [] },
-  CHAMPS_2PRO[3],
-  CHAMPS_CTRL[0],
-  CHAMPS_CTRL[4],
-  { cle: "bonusFiliere", nom: "Bonus filière OPA", col: null, motifs: ["bonus filiere opa", "bonus filiere"], exclure: [] },
-  { cle: "bonusRapp", nom: "Bonus rapprochement étab. OPA", col: null, motifs: ["bonus rapprochement etab opa", "bonus rapprochement"], exclure: [] },
-  { cle: "libAvis", nom: "Libellé avis chef étab. sur vœu", col: null, motifs: ["libelle avis chef etab sur voeu", "libelle avis chef etab", "libelle avis"], exclure: ["code"] },
-  CHAMPS_CTRL[11]
-];
-
-// Colonnes de la table AFFECTATION_1ERE_TECHNO.
-const CHAMPS_AFF_TECHNO = [
-  CHAMPS_AFF_PRO[0], CHAMPS_CTRL[0], CHAMPS_2PRO[3],
-  { cle: "mnemoVoeu", nom: "Mnémonique formation vœu", col: null, motifs: ["mnemonique formation voeu", "mnemonique voeu", "mnemonique formation"], exclure: [] },
-  { cle: "codeDecision", nom: "Code décision finale résultat élève par tour", col: null, motifs: ["code decision finale resultat eleve par tour", "code decision finale resultat", "code decision finale", "code decision"], exclure: [] },
-  CHAMPS_CTRL[11]
-];
-
-// Mise en forme des vues groupées par établissement d'origine.
-// colonnes : colonnes du tableau (groupe:true = affichée une seule fois pour les lignes consécutives d'un même élève).
-// filtre : clé du champ proposé en puces de filtre (null = pas de filtre).
-// Options facultatives : grouper (clé de regroupement, défaut etabOri), contact (téléphone/mél, défaut oui),
-// sousGroupe (sous-titres dans chaque carte), tri (clés de tri), cleEtab/libEtab (compteur d'établissements),
-// colonne.groupeSur (critère de fusion des cellules d'une colonne « groupe »).
-const VUES_CTRL = {
-  "aff_pro": {
-    champs: CHAMPS_AFF_PRO, filtre: null, triNum: null, tri: ["eleve"], grouper: "etabAcc", contact: false,
-    groupeVide: "Établissement d'accueil non renseigné", cleEtab: "etabAcc", libEtab: ["établissement d'accueil", "établissements d'accueil"],
-    sousGroupe: { titre: "formVoeu", code: "codeVoeu" }, grouperPar: ["eleve"], unite: "ligne(s)",
-    colonnes: [
-      { cle: "eleve",        titre: "Élève" },
-      { cle: "etabOri",      titre: "Établissement d'origine" },
-      { cle: "formEleve",    titre: "Formation élève" },
-      { cle: "bonusFiliere", titre: "Bonus filière OPA", rendu: "bonus" },
-      { cle: "bonusRapp",    titre: "Bonus rapprochement étab. OPA", rendu: "bonus" },
-      { cle: "libAvis",      titre: "Avis du chef d'établissement sur le vœu" }
-    ]
-  },
-  "aff_techno": {
-    champs: CHAMPS_AFF_TECHNO, filtre: null, triNum: null, tri: ["etabOri", "eleve"], grouper: "etabAcc", contact: false,
-    groupeVide: "Établissement d'accueil non renseigné", cleEtab: "etabAcc", libEtab: ["établissement d'accueil", "établissements d'accueil"],
-    grouperPar: ["etabOri", "eleve"], unite: "ligne(s)",
-    colonnes: [
-      { cle: "etabOri",      titre: "Établissement d'origine", groupe: true, groupeSur: ["etabOri"] },
-      { cle: "eleve",        titre: "Élève", groupe: true },
-      { cle: "mnemoVoeu",    titre: "Mnémonique formation vœu", rendu: "code" },
-      { cle: "codeDecision", titre: "Code décision finale (par tour)", rendu: "code" }
-    ]
-  },
-  "1ere": {
-    champs: CHAMPS_CTRL, filtre: "chg", filtreLib: "Changement", triNum: "rang", grouperPar: ["eleve", "formEleve"], unite: "vœu(x)",
-    colonnes: [
-      { cle: "eleve",     titre: "Élève", groupe: true },
-      { cle: "formEleve", titre: "Formation élève", groupe: true },
-      { cle: "rang",      titre: "Rang", rendu: "rang" },
-      { cle: "formVoeu",  titre: "Formation vœu" },
-      { cle: "etabAcc",   titre: "Établissement d'accueil" },
-      { cle: "codeAvis",  titre: "Code avis", rendu: "code" },
-      { cle: "libAvis",   titre: "Avis du chef d'établissement" },
-      { cle: "chg",       titre: "Changement", rendu: "chg" }
-    ]
-  },
-  "2pro_sans_avis": {
-    champs: CHAMPS_2PRO_SANS_AVIS, filtre: null, triNum: "rang", grouperPar: ["eleve", "mnemo", "specialite", "formEleve"], unite: "vœu(x)",
-    colonnes: [
-      { cle: "eleve",      titre: "Élève", groupe: true },
-      { cle: "mnemo",      titre: "Mnémonique", groupe: true, rendu: "code" },
-      { cle: "specialite", titre: "Spécialité", groupe: true },
-      { cle: "formEleve",  titre: "Formation élève", groupe: true },
-      { cle: "rang",       titre: "Rang", rendu: "rang" },
-      { cle: "formVoeu",   titre: "Formation vœu" },
-      { cle: "etabAcc",    titre: "Établissement d'accueil" },
-      { cle: "compare",    titre: "Compare étab" },
-      { cle: "libAvis",    titre: "Avis du chef d'établissement" }
-    ]
-  },
-  "2pro": {
-    champs: CHAMPS_2PRO, filtre: null, triNum: null, grouperPar: ["eleve", "classe"], unite: "ligne(s)",
-    colonnes: [
-      { cle: "eleve",      titre: "Élève", groupe: true },
-      { cle: "classe",     titre: "Classe", groupe: true },
-      { cle: "mnemo",      titre: "Mnémonique", rendu: "code" },
-      { cle: "specialite", titre: "Spécialité" },
-      { cle: "formation",  titre: "Libellé formation" }
-    ]
-  }
-};
-
-/* ================== OUTILS ================== */
-
-const $ = function (id) { return document.getElementById(id); };
-function norm(s) {
-  return String(s === null || s === undefined ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
-}
-function sansEspaces(s) { return norm(s).replace(/ /g, ""); }
-function h(tag, cls, txt) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (txt !== undefined && txt !== null) e.textContent = txt;
-  return e;
-}
-function texte(v) {
-  if (v === null || v === undefined) return "";
-  if (v === true) return "✓";
-  if (v === false) return "";
-  if (Array.isArray(v)) return v.filter(function (x) { return x !== "L"; }).join(", ");
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v);
-}
-
-/* ================== ACCUEIL ================== */
-
-let vueOuverte = false;
-const grille = $("grille");
-
-if (typeof grist === "undefined") {
-  grille.textContent = "Erreur : grist-plugin-api.js est introuvable. Vérifiez qu'il est bien dans le dépôt GitHub, à côté de index.html.";
-} else {
-  // Accès complet nécessaire pour lire les tables CONTROLES_1ERE et AFFECTATION_1ERE.
-  grist.ready({ requiredAccess: "full" });
-  afficher();
-  setTimeout(precharger, 0);
-}
-
-function afficher() {
-  grille.innerHTML = "";
-  CASES.forEach(function (c) {
-    const carte = h("div", "carte");
-    carte.appendChild(h("div", "case", c.label));
-    const bloc = h("div", "entrees");
-    ENTREES.forEach(function (e) { bloc.appendChild(creerEntree(e, c)); });
-    carte.appendChild(bloc);
-    grille.appendChild(carte);
-  });
-}
-
-function creerEntree(e, c) {
-  const actif = !!(e.tableId || e.sousmenu);
-  const el = h("button", "entree " + e.classe + (actif ? "" : " inactif"), e.label);
-  el.type = "button";
-  el.appendChild(h("small", null, e.sousmenu ? e.sousmenu.length + " choix" : (e.tableId ? "Table : " + e.tableId : "Table à préciser")));
-  if (actif) el.addEventListener("click", function () {
-    if (e.sousmenu) ouvrirSousMenu(e, c);
-    else if (e.rendu === "affectation") ouvrirAffectation(e, c);
-    else ouvrirTable(e, c);
-  });
-  return el;
-}
-
-// Affiche une seule des vues de la page.
-function montrer(id) {
-  ["accueil", "vueTable", "vueAff", "vueCtrl", "vueSous"].forEach(function (v) { $(v).classList.toggle("cache", v !== id); });
-}
-
-function retourAccueil() {
-  vueOuverte = false;
-  montrer("accueil");
-  afficher();
-}
-$("retour").addEventListener("click", retourAccueil);
-$("retourAff").addEventListener("click", retourAccueil);
-$("retourSous").addEventListener("click", function () { retourSousFn(); });
-$("retourCtrl").addEventListener("click", function () { retourCtrlFn(); });
-
-/* ================== VUE TABLEAU GÉNÉRIQUE ================== */
-
-let colonnes = [], lignes = [];
-
-async function ouvrirTable(entree, c) {
-  vueOuverte = true;
-  $("accueil").classList.add("cache");
-  $("vueTable").classList.remove("cache");
-  $("titreTable").textContent = entree.label + " — " + c.label;
-  $("recherche").value = "";
-  $("compteur").textContent = "Chargement…";
-  $("tableau").innerHTML = "";
-  try {
-    const data = await grist.docApi.fetchTable(entree.tableId);
-    colonnes = Object.keys(data).filter(function (k) {
-      return k !== "id" && k !== "manualSort" && k.indexOf("gristHelper_") !== 0;
-    });
-    lignes = (data.id || []).map(function (_, i) {
-      const l = {};
-      colonnes.forEach(function (k) { l[k] = data[k][i]; });
-      return l;
-    });
-    dessiner();
-  } catch (err) {
-    console.error(err);
-    $("compteur").textContent = "Impossible de lire la table « " + entree.tableId + " » (identifiant correct ? même document ?).";
-  }
-}
-
-function dessiner() {
-  const q = $("recherche").value.trim().toLowerCase();
-  const vues = lignes.filter(function (l) {
-    return !q || colonnes.some(function (k) { return texte(l[k]).toLowerCase().indexOf(q) !== -1; });
-  });
-  const t = $("tableau");
-  t.innerHTML = "";
-  const thead = t.createTHead().insertRow();
-  colonnes.forEach(function (k) { thead.appendChild(h("th", null, k)); });
-  const tbody = t.createTBody();
-  vues.forEach(function (l) {
-    const tr = tbody.insertRow();
-    colonnes.forEach(function (k) { tr.insertCell().textContent = texte(l[k]); });
-  });
-  $("compteur").textContent = vues.length + " ligne(s)";
-}
-$("recherche").addEventListener("input", dessiner);
-
-/* ================== VUE AFFECTATION ================== */
-
-let candidats = [];   // lignes déjà filtrées sur le service en charge
-
-// Métadonnées des colonnes (libellé, type, colonne affichée des références).
-// Cache des lectures (tables, métadonnées) : une même table n'est lue qu'une fois pendant CACHE_DUREE.
-const CACHE_DUREE = 5 * 60 * 1000;
-const cacheLectures = {};
-function memo(cle, fn) {
-  const e = cacheLectures[cle];
-  if (e && Date.now() - e.t < CACHE_DUREE) return e.p;
-  const p = Promise.resolve().then(fn);
-  cacheLectures[cle] = { t: Date.now(), p: p };
-  p.catch(function () { if (cacheLectures[cle] && cacheLectures[cle].p === p) delete cacheLectures[cle]; });
-  return p;
-}
-function lireTable(id) { return memo("t:" + id, function () { return grist.docApi.fetchTable(id); }); }
-
-async function lireMeta(tableId) {
-  const res = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
-  const T = res[0], C = res[1];
-  const ti = T.tableId.indexOf(tableId);
-  if (ti < 0) throw new Error("table introuvable");
-  const tid = T.id[ti];
-  const colIdParId = {};
-  C.id.forEach(function (id, i) { colIdParId[id] = C.colId[i]; });
-  const metas = [];
-  C.id.forEach(function (id, i) {
-    if (C.parentId[i] !== tid) return;
-    const colId = C.colId[i];
-    if (colId === "manualSort" || colId.indexOf("gristHelper_") === 0) return;
-    metas.push({ colId: colId, label: C.label[i] || colId, type: C.type[i] || "",
-                 visible: C.visibleCol && C.visibleCol[i] ? colIdParId[C.visibleCol[i]] : null });
-  });
-  return metas;
-}
-
-function trouverColonne(champ, metas) {
-  if (champ.col) {
-    const n = norm(champ.col);
-    return metas.find(function (m) { return norm(m.label) === n || norm(m.colId) === n; }) || null;
-  }
-  const ok = function (m) {
-    const n = norm(m.label), n2 = norm(m.colId);
-    return !champ.exclure.some(function (x) { return n.indexOf(x) !== -1 || n2.indexOf(x) !== -1; });
+(function () {
+  // ---------- Paramètres (noms de tables / colonnes, adaptables ici) ----------
+  var CFG = {
+    target: 'AFFECTATION',
+    sources: [
+      { name: 'CONSTAT-1', niveau: '1ère' },
+      { name: 'CONSTAT-2', niveau: '2nde' }
+    ],
+    tcols: {
+      etab: 'UAI',
+      lib: 'LIB FORMATION',
+      code: 'SPEC',
+      mnemo: 'MNEMONIQUE',
+      F: 'PRESENTS F',
+      G: 'PRESENTS G',
+      T: 'PRESENTS'
+    },
+    optcols: { libetab: 'LIB ETAB', denom: 'DENOM COMPL', ville: 'VILLE' },   // colonnes facultatives (ajouter commission: 'nom de colonne' pour réactiver l'exclusion)
+    optKeys: ['CCDES', 'SC-IG', 'DANSE', 'MUSIQ', 'THEAT'],   // options qui scindent les propositions (colonnes libopt6L / libopt7L)
+    cumulLib: 'UNIT.LOCALIS.INCLUS.SCOL.DISP.COLLECTIF',   // formation cumulée avec la formation exacte si même classe (Div1)
+    sourceA: {
+      name: 'CONSTAT-A', niveau: 'A',
+      cols: { mn: 'Mnémonique', lib: 'Libellé formation', den: 'Den. comp. étab. acc.', ville: 'Ville étab. acc.', nf: 'Nb filles', ng: 'Nb garçons', ti: 'Total inscrits' },
+      optcols: { div: 'Div1' }
+    },
+    excluded: ['COMMISSION APPRENTISSAGE', 'COMMISSION VOEUX DE RECENSEMENT', 'VOEU HORS ACADEMIE', 'VOEUX APPRENTISSAGE GENERIQUES'],
+    scols: { etab: 'etab', libmef: 'libmef', mefst11u: 'mefst11u', libmefu: 'libmefu', sexe: 'Sexe' }
   };
-  for (const mo of champ.motifs) {                       // 1) correspondance exacte
-    const m = metas.find(function (m) { return norm(m.label) === mo || norm(m.colId) === mo; });
-    if (m) return m;
+  var MAX_ROWS = 500;
+
+  // ---------- Utilitaires ----------
+  function norm(s) {
+    return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   }
-  for (const mo of champ.motifs) {                       // 2) libellé contenant le motif
-    const m = metas.find(function (m) { return ok(m) && (norm(m.label).indexOf(mo) !== -1 || norm(m.colId).indexOf(mo) !== -1); });
-    if (m) return m;
-  }
-  return null;
-}
-
-async function ouvrirAffectation(entree, c) {
-  vueOuverte = true;
-  $("accueil").classList.add("cache");
-  $("vueAff").classList.remove("cache");
-  $("titreAff").textContent = entree.label + " — " + c.label;
-  $("rechercheAff").value = "";
-  $("compteurAff").textContent = "Chargement…";
-  $("listeAff").innerHTML = "";
-  $("puces").innerHTML = "";
-  $("alerteAff").innerHTML = "";
-  $("diag").innerHTML = "";
-
-  try {
-    const data = await grist.docApi.fetchTable(entree.tableId);
-    let metas;
-    try { metas = await lireMeta(entree.tableId); }
-    catch (e) {
-      metas = Object.keys(data).filter(function (k) { return k !== "id" && k !== "manualSort" && k.indexOf("gristHelper_") !== 0; })
-        .map(function (k) { return { colId: k, label: k, type: "", visible: null }; });
-    }
-
-    // Détection des colonnes
-    const cols = {};
-    CHAMPS_AFF.forEach(function (ch) { cols[ch.cle] = trouverColonne(ch, metas); });
-    CHAMPS_AFF.forEach(function (ch) {
-      const li = h("li", null, ch.nom + " ← " + (cols[ch.cle] ? cols[ch.cle].label : "NON TROUVÉE"));
-      $("diag").appendChild(li);
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+  function tr(v) { return v == null ? '' : String(v).trim(); }
+  function isEmpty(v) { return v === null || v === undefined || v === ''; }
+  function findKey(keys, wanted) {
+    var w = norm(wanted);
+    for (var i = 0; i < keys.length; i++) if (norm(keys[i]) === w) return keys[i];
+    function loose(x) { return String(x).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+    var l = loose(wanted);
+    for (var j = 0; j < keys.length; j++) if (loose(keys[j]) === l) return keys[j];
+    return null;
+  }
+  function setMsg(text, kind) {
+    var m = document.getElementById('msg');
+    if (!text) { m.className = ''; m.textContent = ''; return; }
+    m.className = kind || 'info'; m.textContent = text;
+  }
 
-    // Résolution des colonnes de type référence (valeur affichée au lieu du numéro de ligne)
-    const resolu = {};
-    for (const ch of CHAMPS_AFF) {
-      const m = cols[ch.cle];
-      if (m && m.type.indexOf("Ref:") === 0) {
-        try {
-          const ref = await grist.docApi.fetchTable(m.type.slice(4));
-          const cible = m.visible && ref[m.visible] ? m.visible : null;
-          const dict = {};
-          ref.id.forEach(function (id, i) { dict[id] = cible ? ref[cible][i] : id; });
-          resolu[ch.cle] = dict;
-        } catch (e) { /* on garde la valeur brute */ }
+  // ---------- État ----------
+  var S = {
+    tableId: null, cols: {}, data: null, byEtab: {}, results: [],
+    filter: 'alertes', open: {}, search: '',
+    chk: {},   // id -> true : ligne cochée pour écriture
+    man: {},   // id -> {on, F, G, T} : saisie manuelle
+    pick: {},  // id -> {F, G, T} : proposition choisie (ou cumul)
+    pc: {},    // id -> {index: true} : propositions cochées pour cumul
+    plist: {}, // id -> liste des propositions affichées
+    hideDone: false, excluded: 0,
+    sort: { key: null, dir: 1 }
+  };
+
+  // ---------- Chargement ----------
+  async function resolveTableId(name, ids) {
+    var w = norm(name);
+    for (var i = 0; i < ids.length; i++) if (norm(ids[i]) === w) return ids[i];
+    throw new Error('Table introuvable : ' + name);
+  }
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    var n = Number(String(v).replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
+  // CONSTAT-A : effectifs déjà agrégés (Nb filles -> F, Nb garçons -> G, Total inscrits -> Total)
+  function sumA(rows) {
+    var o = { F: 0, G: 0, T: 0 };
+    rows.forEach(function (x) { o.F += x.nf; o.G += x.ng; o.T += x.ti; });
+    return o;
+  }
+  function akey(mn, lib, den, ville) { return [mn, lib, den, ville].map(norm).join('|'); }
+
+  async function loadAll() {
+    setMsg('Chargement des tables…', 'info');
+    var ids = await grist.docApi.listTables();
+    S.tableId = await resolveTableId(CFG.target, ids);
+    var srcIds = await Promise.all(CFG.sources.map(function (src) { return resolveTableId(src.name, ids); }));
+    var aId = null;
+    try { aId = await resolveTableId(CFG.sourceA.name, ids); } catch (e) { aId = null; }
+    // les 3 tables sont lues en parallèle
+    var fetched = await Promise.all([S.tableId].concat(srcIds, aId ? [aId] : []).map(function (id) { return grist.docApi.fetchTable(id); }));
+    var t = fetched[0];
+    var keys = Object.keys(t);
+    S.cols = {};
+    var missing = [];
+    Object.keys(CFG.tcols).forEach(function (k) {
+      var key = findKey(keys, CFG.tcols[k]);
+      if (!key) missing.push(CFG.tcols[k]);
+      S.cols[k] = key;
+    });
+    Object.keys(CFG.optcols).forEach(function (k) { S.cols[k] = findKey(keys, CFG.optcols[k]); });
+    if (missing.length) throw new Error('Colonnes introuvables dans ' + CFG.target + ' : ' + missing.join(', '));
+    S.data = t;
+
+    // index : établissement -> lignes ; établissement -> libellé -> lignes ; établissement -> mnémonique -> lignes
+    S.byEtab = Object.create(null); S.lib = Object.create(null); S.mn = Object.create(null);
+    for (var s = 0; s < CFG.sources.length; s++) {
+      var sid = srcIds[s], st = fetched[s + 1];
+      var sk = Object.keys(st);
+      var c = {}, miss = [];
+      Object.keys(CFG.scols).forEach(function (k) {
+        c[k] = findKey(sk, CFG.scols[k]);
+        if (!c[k]) miss.push(CFG.scols[k]);
+      });
+      if (miss.length) throw new Error('Colonnes introuvables dans ' + CFG.sources[s].name + ' : ' + miss.join(', '));
+      c.dnc = findKey(sk, 'dnc');
+      c.div = findKey(sk, 'Div1');
+      c.mefx = findKey(sk, 'mef');
+      c.opt6 = findKey(sk, 'libopt6L');
+      c.opt7 = findKey(sk, 'libopt7L');
+      var colE = st[c.etab], colM = st[c.mefst11u], colU = st[c.libmefu], colL = st[c.libmef], colS = st[c.sexe];
+      var colD = c.dnc ? st[c.dnc] : null, colV = c.div ? st[c.div] : null, colX = c.mefx ? st[c.mefx] : null, colO6 = c.opt6 ? st[c.opt6] : null, colO7 = c.opt7 ? st[c.opt7] : null;
+      var niv = CFG.sources[s].niveau, n = st.id.length;
+      for (var i = 0; i < n; i++) {
+        var etab = tr(colE[i]);
+        var mef = tr(colM[i]);
+        var lu = tr(colU[i]);
+        var row = {
+          tid: sid, rid: st.id[i], niveau: niv,
+          libmef: tr(colL[i]),
+          mefFull: mef, mefx: colX ? tr(colX[i]) : '',
+          opt6: colO6 ? tr(colO6[i]) : '', opt7: colO7 ? tr(colO7[i]) : '',
+          mef5: mef.slice(-5),
+          lib6: lu.slice(0, 6),
+          sexe: tr(colS[i]),
+          dnc: colD ? tr(colD[i]) : '',
+          div: colV ? tr(colV[i]) : ''
+        };
+        (S.byEtab[etab] || (S.byEtab[etab] = [])).push(row);
+        var L = S.lib[etab] || (S.lib[etab] = Object.create(null));
+        (L[row.libmef] || (L[row.libmef] = [])).push(row);
+        var M = S.mn[etab] || (S.mn[etab] = Object.create(null));
+        (M[row.lib6] || (M[row.lib6] = [])).push(row);
       }
     }
-    const valeur = function (cle, i) {
-      const m = cols[cle];
-      if (!m || !data[m.colId]) return "";
-      const v = data[m.colId][i];
-      return texte(resolu[cle] && resolu[cle][v] !== undefined ? resolu[cle][v] : v);
-    };
-
-    if (!cols.service) {
-      $("alerteAff").appendChild(h("div", "alerte", "La colonne « Service en charge du traitement » est introuvable : aucun candidat n'est affiché afin de ne pas montrer des données d'une autre structure. Indiquez son libellé exact dans CHAMPS_AFF (champ « col »)."));
-      candidats = [];
-    } else {
-      const attendues = c.valeurs.map(sansEspaces);
-      candidats = [];
-      (data.id || []).forEach(function (_, i) {
-        if (attendues.indexOf(sansEspaces(valeur("service", i))) === -1) return;
-        candidats.push({
-          ville: valeur("ville", i), etab: valeur("etab", i), uai: valeur("uai", i),
-          formAcc: valeur("formAcc", i), formOri: valeur("formOri", i),
-          nom: valeur("nom", i), prenom: valeur("prenom", i), result: valeur("result", i)
-        });
+    // CONSTAT-A : comparaison sur Mnémonique, Libellé formation, Den. comp. étab. acc., Ville étab. acc.
+    S.Akey = Object.create(null); S.Arows = []; S.Atid = aId;
+    if (aId) {
+      var ast = fetched[1 + srcIds.length], ak = Object.keys(ast), ac = {}, am = [];
+      Object.keys(CFG.sourceA.cols).forEach(function (k) {
+        ac[k] = findKey(ak, CFG.sourceA.cols[k]);
+        if (!ac[k]) am.push(CFG.sourceA.cols[k]);
       });
+      if (am.length) throw new Error('Colonnes introuvables dans ' + CFG.sourceA.name + ' : ' + am.join(', '));
+      Object.keys(CFG.sourceA.optcols).forEach(function (k) { ac[k] = findKey(ak, CFG.sourceA.optcols[k]); });
+      for (var q = 0; q < ast.id.length; q++) {
+        var ar = {
+          tid: aId, rid: ast.id[q], niveau: CFG.sourceA.niveau,
+          mn: tr(ast[ac.mn][q]), lib: tr(ast[ac.lib][q]), den: tr(ast[ac.den][q]), ville: tr(ast[ac.ville][q]),
+          nf: num(ast[ac.nf][q]), ng: num(ast[ac.ng][q]), ti: num(ast[ac.ti][q]),
+          div: ac.div ? tr(ast[ac.div][q]) : ''
+        };
+        ar.nm = norm(ar.mn); ar.nl = norm(ar.lib); ar.nd = norm(ar.den); ar.nv = norm(ar.ville);
+        ar.key = ar.nm + '|' + ar.nl + '|' + ar.nd + '|' + ar.nv;
+        S.Arows.push(ar);
+        (S.Akey[ar.key] || (S.Akey[ar.key] = [])).push(ar);
+      }
     }
-    dessinerAff();
-  } catch (err) {
-    console.error(err);
-    $("compteurAff").textContent = "Impossible de lire la table « " + entree.tableId + " » (identifiant correct ? même document ?).";
+    analyse();
   }
-}
 
-function classeResultat(r) {
-  const n = norm(r);
-  if (!n) return "neutre";
-  if (/\b(non|refus|refuse|rejet|rejete|pas)\b/.test(n)) return "ko";
-  if (/(attente|liste|en cours|provisoire)/.test(n)) return "att";
-  if (/(affect|admis|accept|oui|valide)/.test(n)) return "ok";
-  return "neutre";
-}
+  // ---------- Analyse ----------
+  function count(rows) {
+    var F = 0, G = 0;
+    rows.forEach(function (r) { if (r.sexe === '2') F++; else if (r.sexe === '1') G++; });
+    return { F: F, G: G, T: rows.length };
+  }
+  function tokens(s) { return norm(s).split('_').filter(function (x) { return x.length > 1; }); }
+  function jaccard(a, b) {
+    var A = {}, B = {}, inter = 0;
+    a.forEach(function (x) { A[x] = 1; }); b.forEach(function (x) { B[x] = 1; });
+    Object.keys(A).forEach(function (x) { if (B[x]) inter++; });
+    var uni = Object.keys(A).length + Object.keys(B).length - inter;
+    return uni ? inter / uni : 0;
+  }
 
-function dessinerAff() {
-  const q = norm($("rechercheAff").value);
-  const vus = candidats.filter(function (k) {
-    return !q || norm([k.ville, k.etab, k.uai, k.formAcc, k.formOri, k.nom, k.prenom, k.result].join(" ")).indexOf(q) !== -1;
-  });
-
-  // Puces de synthèse
-  const puces = $("puces");
-  puces.innerHTML = "";
-  const compte = {};
-  vus.forEach(function (k) { const r = k.result || "Sans résultat"; compte[r] = (compte[r] || 0) + 1; });
-  const p0 = h("span", "puce"); p0.innerHTML = "<b></b> candidat(s)"; p0.firstChild.textContent = vus.length; puces.appendChild(p0);
-  Object.keys(compte).sort().forEach(function (r) {
-    const p = h("span", "puce"); p.appendChild(h("b", null, compte[r])); p.appendChild(document.createTextNode(" · " + r)); puces.appendChild(p);
-  });
-
-  // Regroupement ville → établissement
-  const villes = {};
-  vus.forEach(function (k) {
-    const v = k.ville || "Ville non renseignée";
-    const e = (k.etab || "Établissement non renseigné") + "||" + k.uai;
-    villes[v] = villes[v] || {};
-    (villes[v][e] = villes[v][e] || []).push(k);
-  });
-
-  const liste = $("listeAff");
-  liste.innerHTML = "";
-  const nomsVilles = Object.keys(villes).sort(function (a, b) { return a.localeCompare(b, "fr"); });
-  if (!nomsVilles.length) liste.appendChild(h("div", "vide", "Aucun candidat à afficher pour cette structure."));
-
-  nomsVilles.forEach(function (v) {
-    const total = Object.keys(villes[v]).reduce(function (s, e) { return s + villes[v][e].length; }, 0);
-    const det = h("details", "ville");
-    det.open = true;
-    const sum = h("summary");
-    sum.appendChild(h("span", null, "📍 " + v));
-    sum.appendChild(h("span", "nbville", total + " candidat(s)"));
-    det.appendChild(sum);
-
-    Object.keys(villes[v]).sort(function (a, b) { return a.localeCompare(b, "fr"); }).forEach(function (e) {
-      const parts = e.split("||");
-      const bloc = h("div", "etab");
-      const tete = h("div", "etabtete");
-      tete.appendChild(h("span", "etabnom", parts[0]));
-      if (parts[1]) tete.appendChild(h("span", "uai", "UAI " + parts[1]));
-      bloc.appendChild(tete);
-
-      villes[v][e].sort(function (a, b) { return (a.nom + a.prenom).localeCompare(b.nom + b.prenom, "fr"); }).forEach(function (k) {
-        const ligne = h("div", "cand");
-        ligne.appendChild(h("div", "candnom", (k.nom + " " + k.prenom).trim() || "—"));
-        const f = h("div", "formations");
-        const a = h("div"); a.appendChild(document.createTextNode("Origine : ")); a.appendChild(h("span", "fl", k.formOri || "—")); f.appendChild(a);
-        const b = h("div"); b.appendChild(document.createTextNode("Accueil : ")); b.appendChild(h("span", "fl", k.formAcc || "—")); f.appendChild(b);
-        ligne.appendChild(f);
-        ligne.appendChild(h("span", "badge " + classeResultat(k.result), k.result || "Sans résultat"));
-        bloc.appendChild(ligne);
-      });
-      det.appendChild(bloc);
+  function proposals(etab, lib, code, mnemo, tgt) {
+    var rows = S.byEtab[etab] || [];
+    var split = !!tgt;   // propositions de toutes les catégories : scindées par option (libopt6L / libopt7L)
+    var groups = {};
+    rows.forEach(function (r) {
+      var o6 = (split && hasOpt(r.opt6)) ? r.opt6 : '', o7 = (split && hasOpt(r.opt7)) ? r.opt7 : '';
+      var k = r.niveau + '||' + r.libmef + '||' + r.mef5 + '||' + r.lib6 + '||' + o6 + '||' + o7;
+      var gg = groups[k] = groups[k] || { niveau: r.niveau, libmef: r.libmef, mef5: r.mef5, lib6: r.lib6, dnc: r.dnc, o6: o6, o7: o7, rows: [], divs: {} };
+      gg.rows.push(r);
+      if (r.div) gg.divs[r.div] = (gg.divs[r.div] || 0) + 1;
     });
-    det.appendChild(h("div", null)).style.height = "8px";
-    liste.appendChild(det);
-  });
-  $("compteurAff").textContent = vus.length + " / " + candidats.length;
-}
-$("rechercheAff").addEventListener("input", dessinerAff);
-
-/* ================== SOUS-MENU ET VUES GROUPÉES PAR ÉTABLISSEMENT D'ORIGINE ================== */
-
-let ctrlLignes = [];            // lignes déjà filtrées sur le service en charge
-let ctrlFiltres = new Set();    // valeurs du filtre sélectionnées (vide = toutes)
-let ctrlTeintes = {};           // valeur du filtre → classe pastel
-let ctrlCfg = null;             // mise en forme en cours (VUES_CTRL)
-let retourCtrlFn = retourAccueil;
-let ctrlJeton = 0;              // évite qu'un chargement lent écrase un chargement plus récent
-
-// Onglets pour passer directement d'un sous-menu à un autre
-function dessinerOnglets(entree, choixActif, c, liste) {
-  const nav = $("ongletsCtrl");
-  nav.innerHTML = "";
-  liste.forEach(function (ch, i) {
-    if (ch.sousmenu) return;   // les entrées de sous-sous-menus n'ont pas de vue propre
-    const actif = !!(ch.tableId && ch.vue);
-    const b = h("button", "onglet t" + (parseInt(entree.classe.slice(1), 10) - 1) + (ch === choixActif ? " on" : "") + (actif ? "" : " inactif"), ch.label);
-    b.type = "button";
-    appliquerTeinte(b, entree.classe, i, liste.length);
-    if (!actif) b.title = "Table à préciser";
-    else if (ch !== choixActif) b.addEventListener("click", function () { ouvrirControles(entree, ch, c, liste); });
-    nav.appendChild(b);
-  });
-}
-
-// Teintes des sous-menus : dégradé de la couleur de l'entrée parente (e1 vert, e2 saumon, e3 bleu, e4 rose).
-function appliquerTeinte(el, classeParent, i, n) {
-  const k = classeParent.replace("e", "");
-  const p = n > 1 ? Math.round(5 + (i / (n - 1)) * 65) : 30;   // du plus clair au plus soutenu
-  el.style.background = "color-mix(in srgb, var(--c" + k + ") " + (100 - p) + "%, var(--c" + k + "b) " + p + "%)";
-  el.style.borderColor = "var(--c" + k + "b)";
-}
-
-let sousJeton = 0;
-
-let retourSousFn = retourAccueil;
-
-// liste : choix affichés (par défaut ceux de l'entrée) ; chemin : choix parents déjà ouverts (sous-sous-menus).
-function ouvrirSousMenu(entree, c, liste, chemin) {
-  liste = liste || entree.sousmenu;
-  chemin = chemin || [];
-  vueOuverte = true;
-  const jetonS = ++sousJeton;
-  montrer("vueSous");
-  $("titreSous").textContent = [entree.label].concat(chemin.map(function (x) { return x.label; })).join(" › ") + " — " + c.label;
-  // « Retour » remonte d'un niveau (sous-sous-menu → sous-menu → accueil)
-  retourSousFn = chemin.length === 0 ? retourAccueil : function () {
-    const parents = chemin.slice(0, -1);
-    ouvrirSousMenu(entree, c, parents.length ? parents[parents.length - 1].sousmenu : entree.sousmenu, parents);
-  };
-  const bloc = $("choixSous");
-  bloc.innerHTML = "";
-  liste.forEach(function (ch, i) {
-    if (ch.sousmenu) {
-      // Choix qui ouvre un sous-sous-menu
-      const el = h("button", "entree " + entree.classe, ch.label);
-      el.type = "button";
-      appliquerTeinte(el, entree.classe, i, liste.length);
-      el.appendChild(h("small", null, ch.sousmenu.length + " choix"));
-      el.addEventListener("click", function () { ouvrirSousMenu(entree, c, ch.sousmenu, chemin.concat([ch])); });
-      bloc.appendChild(el);
-      return;
-    }
-    const actif = !!(ch.tableId && ch.vue);
-    const el = h("button", "entree " + entree.classe + (actif ? "" : " inactif"), ch.label);
-    el.type = "button";
-    appliquerTeinte(el, entree.classe, i, liste.length);
-    el.appendChild(h("small", null, ch.tableId ? "Table : " + ch.tableId : "Table à préciser"));
-    if (actif) {
-      el.addEventListener("click", function () {
-        retourCtrlFn = function () { ouvrirSousMenu(entree, c, liste, chemin); };
-        ouvrirControles(entree, ch, c, liste);
-      });
-      // Compteurs : élèves et établissements d'origine concernés pour cette structure
-      const nbs = h("div", "nbs");
-      nbs.appendChild(h("span", "att", "Calcul en cours…"));
-      el.appendChild(nbs);
-      lireLignesCtrl(ch, c, null).then(function (r) {
-        if (jetonS !== sousJeton) return;
-        nbs.innerHTML = "";
-        if (!r.serviceTrouve) { nbs.appendChild(h("span", "att", "Colonne « Service » introuvable")); return; }
-        if (!r.lignes.length) { nbs.appendChild(h("span", "att", "Non concerné")); el.classList.add("nc"); return; }
-        nbs.appendChild(h("span", null, "👩‍🎓 " + pluriel(compterDistincts(r.lignes, "eleve"), "élève")));
-        const cf = VUES_CTRL[ch.vue], lib = cf.libEtab || ["établissement", "établissements"];
-        nbs.appendChild(h("span", null, "🏫 " + pluriel(compterDistincts(r.lignes, cf.cleEtab || "etabOri"), lib[0], lib[1])));
-      }).catch(function () {
-        if (jetonS !== sousJeton) return;
-        nbs.innerHTML = "";
-        nbs.appendChild(h("span", "att", "Table illisible"));
+    var tl = tokens(lib);
+    var exr = (S.lib[etab] && S.lib[etab][lib]) || [], ef = {}, em = {};
+    exr.forEach(function (x) { ef[x.mefFull] = true; em[x.mefx] = true; });
+    var list = Object.keys(groups).map(function (k) {
+      var g = groups[k];
+      var score = 0, why = [];
+      if (code && g.mef5 === code) { score += 100; why.push('code = ' + g.mef5); }
+      if (mnemo && g.lib6 === mnemo) { score += 60; why.push('mnémonique = ' + g.lib6); }
+      var j = jaccard(tl, tokens(g.libmef));
+      score += Math.round(j * 50);
+      if (j > 0) why.push('libellé proche (' + Math.round(j * 100) + '%)');
+      if (exr.length && g.rows.some(function (x) { return x.mefFull && ef[x.mefFull] && !em[x.mefx]; })) { score += 80; why.push('même mefst11u, mef différent'); }
+      return { g: g, score: score, why: why, c: count(g.rows) };
+    });
+    if (S.Atid && tgt && tgt.status === 'constata') {
+      var tm = norm(tgt.mnemo), tlb = norm(tgt.lib), td = norm(tgt.denom), tv = norm(tgt.ville);
+      Object.keys(S.Akey).forEach(function (k) {
+        var rs = S.Akey[k], x = rs[0], sc = 0, why = [];
+        // CONSTAT-A n'est proposée que si la formation correspond (même mnémonique ou même libellé)
+        if (!((tm && x.nm === tm) || (tlb && x.nl === tlb))) return;
+        if (tm && x.nm === tm) { sc += 60; why.push('mnémonique = ' + x.mn); }
+        if (tlb && x.nl === tlb) { sc += 60; why.push('libellé identique'); }
+        else { var j2 = jaccard(tl, tokens(x.lib)); sc += Math.round(j2 * 40); if (j2 > 0) why.push('libellé proche (' + Math.round(j2 * 100) + '%)'); }
+        if (td && x.nd === td) { sc += 20; why.push('dénomination = ' + x.den); }
+        if (tv && x.nv === tv) { sc += 20; why.push('ville = ' + x.ville); }
+        if (sc >= 60) {
+          var g = { niveau: CFG.sourceA.niveau, libmef: x.lib, mef5: '', lib6: x.mn, dnc: x.den + (x.ville ? ' · ' + x.ville : ''), rows: rs, divs: {} };
+          rs.forEach(function (r) { if (r.div) g.divs[r.div] = (g.divs[r.div] || 0) + 1; });
+          list.push({ g: g, score: sc, why: why, c: sumA(rs) });
+        }
       });
     }
-    bloc.appendChild(el);
-  });
-}
+    list.sort(function (a, b) { return b.score - a.score; });
+    var good = list.filter(function (x) { return x.score > 0; });
+    return { list: list, hasEtab: rows.length > 0, relevant: good.length > 0 };
+  }
 
-// Lit une table et détecte ses colonnes ; renvoie data, cols et la fonction valeur(cle, i).
-// Les lectures (table, métadonnées, tables référencées) sont mises en cache et faites en parallèle.
-async function chargerColonnes(tableId, champs) {
-  const res = await Promise.all([lireTable(tableId), lireMeta(tableId).catch(function () { return null; })]);
-  const data = res[0];
-  const metas = res[1] || Object.keys(data)
-    .filter(function (k) { return k !== "id" && k !== "manualSort" && k.indexOf("gristHelper_") !== 0; })
-    .map(function (k) { return { colId: k, label: k, type: "", visible: null }; });
-  const cols = {};
-  champs.forEach(function (ch) { cols[ch.cle] = trouverColonne(ch, metas); });
-  const resolu = {};
-  await Promise.all(champs.map(async function (ch) {
-    const m = cols[ch.cle];
-    if (!m || m.type.indexOf("Ref:") !== 0) return;
+  function analyse() {
+    var d = S.data, c = S.cols;
+    var res = [], ex = 0;
+    for (var i = 0; i < d.id.length; i++) {
+      if (c.commission) {
+        var com = norm(tr(d[c.commission][i]));
+        if (CFG.excluded.some(function (x) { return norm(x) === com; })) { ex++; continue; }
+      }
+      var etab = tr(d[c.etab][i]), lib = tr(d[c.lib][i]), code = tr(d[c.code][i]), mnemo = tr(d[c.mnemo][i]);
+      var libetab = c.libetab ? tr(d[c.libetab][i]) : '';
+      var cur = { F: d[c.F][i], G: d[c.G][i], T: d[c.T][i] };
+      var status = 'none', calc = null, cumulN = 0, cumulManual = false;
+      var Le = S.lib[etab], Me = S.mn[etab];
+      var exact = (lib && Le && Le[lib]) || [];
+      if (exact.length) {
+        var ed = {};
+        exact.forEach(function (x) { ed[x.div] = true; });
+        var ul = (lib !== CFG.cumulLib && Le && Le[CFG.cumulLib]) ? Le[CFG.cumulLib].filter(function (x) { return ed[x.div]; }) : [];
+        if (ul.length) {
+          // formation exacte + formation « UNIT.LOCALIS… » de la même classe : cumul automatique
+          status = 'cumul'; cumulN = ul.length;
+          calc = count(exact.concat(ul));
+          exact.forEach(function (x) { x.used = true; });
+          ul.forEach(function (x) { x.used = true; });
+        } else {
+          // même mefst11u (même etab) mais mef différent : pas de correspondance parfaite, cumul à choisir
+          var ef = {}, em = {};
+          exact.forEach(function (x) { ef[x.mefFull] = true; em[x.mefx] = true; });
+          var conf = (S.byEtab[etab] || []).some(function (x) { return x.mefFull && ef[x.mefFull] && !em[x.mefx]; });
+          calc = count(exact); exact.forEach(function (x) { x.used = true; });
+          if (conf) { status = 'cumul'; cumulManual = true; }
+          else {
+            status = 'exact';
+            if (mnemo && Me && Me[mnemo] && Me[mnemo].some(function (x) { return x.libmef !== lib && ed[x.div]; })) status = 'verif';
+          }
+        }
+      } else if (code && mnemo) {
+        var fb = ((Me && Me[mnemo]) || []).filter(function (r) { return r.mef5 === code; });
+        if (fb.length) { status = 'code'; calc = count(fb); fb.forEach(function (x) { x.used = true; }); }
+      }
+      var denom = c.denom ? tr(d[c.denom][i]) : '', ville = c.ville ? tr(d[c.ville][i]) : '';
+      if (status === 'none' && S.Atid && mnemo && lib) {
+        var ra = S.Akey[akey(mnemo, lib, denom, ville)];
+        if (ra && ra.length) {
+          status = 'constata'; calc = sumA(ra);
+          ra.forEach(function (x) { x.used = true; });
+        }
+      }
+      res.push({ id: d.id[i], etab: etab, libetab: libetab, lib: lib, code: code, mnemo: mnemo, denom: denom, ville: ville, cumulN: cumulN, cumulManual: cumulManual, cur: cur, status: status, calc: calc });
+    }
+    S.results = res;
+    S.excluded = ex;
+    render();
+  }
+
+  // ---------- Valeurs à écrire ----------
+  function vals(r) {
+    var m = S.man[r.id];
+    if (m && m.on) {
+      if (m.F === '' && m.G === '' && m.T === '') return null;
+      var f = m.F === '' ? 0 : Number(m.F), g = m.G === '' ? 0 : Number(m.G);
+      var t = m.T === '' ? f + g : Number(m.T);
+      if (isNaN(f) || isNaN(g) || isNaN(t)) return null;
+      return { F: f, G: g, T: t, src: 'manuel' };
+    }
+    var p = S.pick[r.id];
+    if (p) return { F: p.F, G: p.G, T: p.T, src: 'prop' };
+    if (r.calc) return { F: r.calc.F, G: r.calc.G, T: r.calc.T, src: 'auto' };
+    return null;
+  }
+  function changed(r) {
+    var v = vals(r);
+    if (!v) return false;
+    return !(!isEmpty(r.cur.F) && !isEmpty(r.cur.G) && !isEmpty(r.cur.T) &&
+      Number(r.cur.F) === v.F && Number(r.cur.G) === v.G && Number(r.cur.T) === v.T);
+  }
+  function isDone(r) {
+    // une ligne en cours de traitement (cochée, proposition ou saisie en attente, panneau ouvert) n'est jamais masquée
+    if (S.chk[r.id] || S.pick[r.id] || (S.man[r.id] && S.man[r.id].on) || S.open[r.id]) return false;
+    return !isEmpty(r.cur.F) && !isEmpty(r.cur.G) && !isEmpty(r.cur.T) && !changed(r) && (!!r.calc || Number(r.cur.T) > 0);
+  }
+  function shown(r) {
+    var v = vals(r);
+    return v ? { F: v.F, G: v.G, T: v.T } : { F: r.cur.F, G: r.cur.G, T: r.cur.T };
+  }
+  function checkedRows() {
+    return S.results.filter(function (r) { return S.chk[r.id] && vals(r); });
+  }
+  function updateApply() {
+    var n = checkedRows().length;
+    var b = document.getElementById('btnApply');
+    b.disabled = n === 0;
+    b.textContent = 'Remplir la table : ' + n + ' ligne' + (n > 1 ? 's' : '') + ' cochée' + (n > 1 ? 's' : '');
+  }
+
+  // ---------- Filtre / tri ----------
+  // recherche multi-mots : chaque mot saisi doit se retrouver quelque part dans la ligne (colonnes cumulées)
+  function searchOK(text) {
+    if (!S.search) return true;
+    var h = norm(text), ws = S.search.split(/\s+/);
+    for (var i = 0; i < ws.length; i++) {
+      var w = norm(ws[i]);
+      if (w && h.indexOf(w) < 0) return false;
+    }
+    return true;
+  }
+  function matches(r) {
+    return searchOK(r.etab + ' ' + r.libetab + ' ' + r.lib + ' ' + r.code + ' ' + r.mnemo + ' ' + r.denom + ' ' + r.ville);
+  }
+  function filtered() {
+    var rows = S.results.filter(function (r) {
+      if (!matches(r)) return false;
+      if (S.hideDone && isDone(r)) return false;
+      if (S.filter === 'alertes') return r.status === 'none';
+      if (S.filter === 'tous') return true;
+      return r.status === S.filter;
+    });
+    var k = S.sort.key, dir = S.sort.dir;
+    if (k) {
+      var num = (k === 'F' || k === 'G' || k === 'T');
+      rows = rows.slice().sort(function (a, b) {
+        var x = num ? shown(a)[k] : a[k], y = num ? shown(b)[k] : b[k];
+        var ex = isEmpty(x), ey = isEmpty(y);
+        if (ex && ey) return 0;
+        if (ex) return 1;      // vides toujours à la fin
+        if (ey) return -1;
+        var c = num ? (Number(x) - Number(y)) : String(x).localeCompare(String(y), 'fr', { numeric: true, sensitivity: 'base' });
+        return c * dir;
+      });
+    }
+    return rows;
+  }
+
+  // ---------- Rendu ----------
+  function render() {
+    var s = { all: 0, exact: 0, code: 0, none: 0, verif: 0, cumul: 0, constata: 0 }, hid = 0;
+    S.results.forEach(function (r) {
+      if (!matches(r)) return;
+      if (S.hideDone && isDone(r)) { hid++; return; }
+      s.all++; s[r.status]++;
+    });
+    var chips = [
+      ['alertes', '⚠ Saisies manuelles (' + s.none + ')', s.none ? 'bad' : ''],
+      ['verif', 'À vérifier (' + s.verif + ')', ''],
+      ['cumul', 'Lignes cumulées (' + s.cumul + ')', ''],
+      ['exact', 'Correspondance parfaite (' + s.exact + ')', ''],
+      ['code', 'Via code/mnémonique (' + s.code + ')', ''],
+      ['constata', 'Via ' + CFG.sourceA.name + ' (' + s.constata + ')', ''],
+      ['tous', 'Toutes (' + s.all + ')', '']
+    ];
+    document.getElementById('chips').innerHTML = chips.map(function (c) {
+      return '<span class="chip ' + c[2] + (S.filter === c[0] ? ' active' : '') + '" data-filter="' + c[0] + '">' + c[1] + '</span>';
+    }).join('') +
+      (hid ? '<span class="muted">' + hid + ' ligne(s) masquée(s)</span>' : '') +
+      (CFG.optcols.commission ? (S.cols.commission ? (S.excluded ? '<span class="muted">' + S.excluded + ' ligne(s) de commission exclue(s)</span>' : '')
+                         : '<span class="muted">Colonne de commission introuvable : aucun filtrage.</span>') : '');
+
+    if (s.none > 0) setMsg(s.none + ' ligne(s) n’ont pas pu être remplies automatiquement : voir l’onglet « Saisies manuelles ».', 'err');
+    else setMsg('Toutes les lignes ont une correspondance ou une saisie.', 'okk');
+
+    var rows = filtered();
+    var sel = rows.filter(function (r) { return vals(r); });
+    var allChecked = sel.length > 0 && sel.every(function (r) { return S.chk[r.id]; });
+
+    function th(key, label, cls) {
+      var on = S.sort.key === key;
+      return '<th class="sortable ' + (cls || '') + (on ? ' sorted' : '') + '" data-sort="' + key + '">' + label +
+        (on ? (S.sort.dir === 1 ? ' ▲' : ' ▼') : ' ↕') + '</th>';
+    }
+    var html = '<table><thead><tr>' +
+      '<th class="c" title="Tout sélectionner / désélectionner (lignes affichées ayant des valeurs)"><input type="checkbox" data-chkall="1"' + (allChecked ? ' checked' : '') + '></th>' +
+      '<th>Statut</th>' +
+      th('etab', 'Établissement') + th('libetab', 'Libellé établissement') + th('lib', 'Formation') +
+      th('code', 'Code') + th('mnemo', 'Mnémonique') +
+      th('F', 'F', 'num') + th('G', 'G', 'num') + th('T', 'Total', 'num') +
+      '<th class="c">À modifier manuellement</th><th></th></tr></thead><tbody>';
+
+    rows.slice(0, MAX_ROWS).forEach(function (r) {
+      var v = vals(r);
+      var m = S.man[r.id], manual = !!(m && m.on);
+      var tag = { exact: ['t-exact', 'Parfaite'], code: ['t-code', 'Code/mnémo'], none: ['t-none', 'À saisir'], verif: ['t-verif', 'À vérifier'], cumul: ['t-cumul', 'Cumulée'], constata: ['t-ca', CFG.sourceA.name], manuel: ['t-manuel', 'Saisie'] }[r.status];
+      var extra = '';
+      if (manual) extra = ' <span class="tag t-manuel">Manuel</span>';
+      else if (S.pick[r.id]) extra = ' <span class="tag t-prop">Proposition</span>';
+      var sh = shown(r), diff = v && changed(r);
+      function cell(k) {
+        if (manual) return '<input type="number" min="0" data-mf="' + k + '" data-id="' + r.id + '" value="' + esc(m[k]) + '"' + (k === 'T' ? ' placeholder="F+G"' : '') + '>';
+        return esc(isEmpty(sh[k]) ? '' : sh[k]);
+      }
+      html += '<tr class="' + (r.status === 'none' ? 'alert ' : '') + (S.chk[r.id] && v ? 'checked' : '') + '">' +
+        '<td class="c"><input type="checkbox" data-chk="' + r.id + '"' + (S.chk[r.id] && v ? ' checked' : '') + (v ? '' : ' disabled title="Aucune valeur à écrire : choisir une proposition ou saisir manuellement"') + '></td>' +
+        '<td><span class="tag ' + tag[0] + '">' + tag[1] + '</span>' + extra + '</td>' +
+        '<td>' + esc(r.etab) + '</td><td>' + esc(r.libetab) + '</td><td>' + esc(r.lib) + '</td>' +
+        '<td>' + esc(r.code) + '</td><td>' + esc(r.mnemo) + '</td>' +
+        '<td class="num ' + (diff && !manual ? 'diff' : '') + '">' + cell('F') + '</td>' +
+        '<td class="num ' + (diff && !manual ? 'diff' : '') + '">' + cell('G') + '</td>' +
+        '<td class="num ' + (diff && !manual ? 'diff' : '') + '">' + cell('T') + '</td>' +
+        '<td class="c"><input type="checkbox" data-man="' + r.id + '"' + (manual ? ' checked' : '') + '></td>' +
+        '<td><button class="small" data-open="' + r.id + '">' + (S.open[r.id] ? 'Fermer' : 'Propositions') + '</button></td></tr>';
+      if (S.open[r.id]) html += '<tr><td colspan="12">' + detail(r) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    if (rows.length > MAX_ROWS) html += '<p class="muted">' + MAX_ROWS + ' premières lignes affichées sur ' + rows.length + ' – utilisez le filtre. La sélection globale porte sur toutes les lignes filtrées.</p>';
+    if (!rows.length) html = '<p class="muted">Aucune ligne dans cette vue.</p>';
+    document.getElementById('out').innerHTML = html;
+    updateApply();
+    if (S.view !== 'main') renderVerif();
+  }
+
+  function hasOpt(v) {
+    var u = String(v || '').toUpperCase();
+    return CFG.optKeys.some(function (k) { return u.indexOf(k) >= 0; });
+  }
+  function optLine(g) {
+    if (!g.o6 && !g.o7) return '';
+    return '<div class="s">options : ' + (g.o6 ? 'libopt6L = ' + esc(g.o6) : '') + (g.o6 && g.o7 ? ' · ' : '') + (g.o7 ? 'libopt7L = ' + esc(g.o7) : '') + '</div>';
+  }
+  function divLine(g) {
+    var k = Object.keys(g.divs || {}).sort();
+    return k.length ? '<div class="s">classes (Div1) : ' + esc(k.map(function (d) { return d + ' (' + g.divs[d] + ')'; }).join(', ')) + '</div>' : '';
+  }
+  function dncOf(g, r) { return g.dnc && norm(g.dnc) !== norm(r.libetab) ? g.dnc : ''; }
+  function cum(id) {
+    var list = S.plist[id] || [], sel = S.pc[id] || {}, o = { F: 0, G: 0, T: 0, n: 0 };
+    list.forEach(function (x, i) { if (sel[i]) { o.F += x.c.F; o.G += x.c.G; o.T += x.c.T; o.n++; } });
+    return o;
+  }
+  function cumText(id) {
+    var c = cum(id);
+    return c.n ? 'Cumul de ' + c.n + ' proposition(s) : F ' + c.F + ' · G ' + c.G + ' · Total ' + c.T : 'Cochez des propositions pour les cumuler';
+  }
+
+  function detail(r) {
+    var p = proposals(r.etab, r.lib, r.code, r.mnemo, r);
+    S.plist[r.id] = p.list;
+    if (r.cumulManual && !S.pc[r.id]) {
+      var pre = {};
+      p.list.forEach(function (x, i) { if (x.g.niveau !== CFG.sourceA.niveau && x.g.libmef === r.lib) pre[i] = true; });
+      S.pc[r.id] = pre;
+    }
+    var sel = S.pc[r.id] || {};
+    var h = '<div class="detail"><h4>' + esc(r.etab) + (r.libetab ? ' · ' + esc(r.libetab) : '') + ' — ' + esc(r.lib) + '</h4>';
+    var others = {};
+    (S.byEtab[r.etab] || []).forEach(function (x) { if (x.dnc && norm(x.dnc) !== norm(r.libetab)) others[x.dnc] = 1; });
+    var ol = Object.keys(others);
+    if (ol.length) h += '<p class="muted">Nom de l’établissement dans les tables sources (dnc) : ' + esc(ol.join(' / ')) + '</p>';
+    if (r.status === 'cumul') h += r.cumulManual
+      ? '<p class="diff">Plusieurs libmef ont le même mefst11u avec un mef différent pour cet établissement : cochez ceux à cumuler (la formation exacte est pré-cochée) puis « Appliquer le cumul ».</p>'
+      : '<p class="diff">Valeurs cumulées : formation exacte + ' + r.cumulN + ' ligne(s) « ' + esc(CFG.cumulLib) + ' » de la même classe (Div1).</p>';
+    if (r.status === 'verif') h += '<p class="diff">Correspondance parfaite trouvée, mais une autre formation de cet établissement a le même mnémonique dans la même classe (Div1) : vérifiez et cumulez au besoin.</p>';
+    if (!p.list.length) {
+      h += '<p class="muted">Aucune ligne pour cet établissement (« ' + esc(r.etab) + ' ») dans les tables 1ère et 2nde : vérifier l’identifiant ou cocher « À modifier manuellement ».</p>';
+    } else {
+      h += '<p class="muted">' + 'Toutes les formations de cet établissement (etab = ' + esc(r.etab) + ') dans CONSTAT-1 / CONSTAT-2, les plus proches en premier :' + '</p>';
+      p.list.forEach(function (x, i) {
+        var dn = dncOf(x.g, r);
+        h += '<div class="prop"><input type="checkbox" data-pc="' + r.id + '" data-pi="' + i + '"' + (sel[i] ? ' checked' : '') + ' title="Cocher pour cumuler">' +
+          '<div class="l"><b>' + esc(x.g.libmef) + '</b> <span class="muted">(' + esc(x.g.niveau === CFG.sourceA.niveau ? CFG.sourceA.name : x.g.niveau) + ')</span>' +
+          (dn ? ' <span class="muted">· dnc : ' + esc(dn) + '</span>' : '') +
+          '<div class="s">code ' + esc(x.g.mef5) + ' · mnémo ' + esc(x.g.lib6) + (x.why.length ? ' · ' + esc(x.why.join(', ')) : '') + '</div>' + divLine(x.g) + optLine(x.g) + '</div>' +
+          '<div>F ' + x.c.F + ' · G ' + x.c.G + ' · Total ' + x.c.T + '</div>' +
+          '<button class="small" data-prop="' + r.id + '" data-f="' + x.c.F + '" data-g="' + x.c.G + '" data-t="' + x.c.T + '">Choisir seule</button></div>';
+      });
+      h += '<div class="prop"><div class="l"><b id="cum_' + r.id + '">' + esc(cumText(r.id)) + '</b></div>' +
+        '<button class="small" data-cumall="' + r.id + '">Tout cocher</button>' +
+        '<button class="small" data-cumnone="' + r.id + '">Tout décocher</button>' +
+        '<button class="small primary" data-cumapply="' + r.id + '">Appliquer le cumul</button></div>';
+      h += '<p class="muted">« Choisir seule » ou « Appliquer le cumul » place les valeurs dans la ligne et la coche ; elles ne sont écrites dans la table qu’avec « Remplir la table ».</p>';
+    }
+    return h + '</div>';
+  }
+
+  // ---------- Écriture ----------
+  async function writeSelection() {
+    var rows = checkedRows();
+    if (!rows.length) return;
+    var btn = document.getElementById('btnApply');
+    btn.disabled = true;
     try {
-      const ref = await lireTable(m.type.slice(4));
-      const cible = m.visible && ref[m.visible] ? m.visible : null;
-      const dict = {};
-      ref.id.forEach(function (id, i) { dict[id] = cible ? ref[cible][i] : id; });
-      resolu[ch.cle] = dict;
-    } catch (e) { /* on garde la valeur brute */ }
-  }));
-  const valeur = function (cle, i) {
-    const m = cols[cle];
-    if (!m || !data[m.colId]) return "";
-    const v = data[m.colId][i];
-    return texte(resolu[cle] && resolu[cle][v] !== undefined ? resolu[cle][v] : v);
-  };
-  return { data: data, cols: cols, valeur: valeur };
-}
-
-// Toutes les lignes d'une table (tous services), construites une seule fois puis mises en cache.
-function lignesTable(choix) {
-  return memo("l:" + choix.tableId, async function () {
-    const cfg = VUES_CTRL[choix.vue];
-    const r = await chargerColonnes(choix.tableId, cfg.champs);
-    const lignes = [];
-    if (r.cols.service) {
-      (r.data.id || []).forEach(function (_, i) {
-        const l = {};
-        cfg.champs.forEach(function (ch) { l[ch.cle] = r.valeur(ch.cle, i); });
-        l._svc = sansEspaces(l.service);
-        lignes.push(l);
-      });
-    }
-    return { cols: r.cols, champs: cfg.champs, lignes: lignes, serviceTrouve: !!r.cols.service };
-  });
-}
-
-// Garde uniquement les lignes du service en charge correspondant à la structure. Renvoie { lignes, serviceTrouve }.
-async function lireLignesCtrl(choix, c, ulDiag) {
-  const t = await lignesTable(choix);
-  if (ulDiag) t.champs.forEach(function (ch) {
-    ulDiag.appendChild(h("li", null, ch.nom + " ← " + (t.cols[ch.cle] ? t.cols[ch.cle].label : "NON TROUVÉE")));
-  });
-  if (!t.serviceTrouve) return { lignes: [], serviceTrouve: false };
-  const attendues = c.valeurs.map(sansEspaces);
-  return { lignes: t.lignes.filter(function (l) { return attendues.indexOf(l._svc) !== -1; }), serviceTrouve: true };
-}
-
-function compterDistincts(lignes, cle) {
-  return new Set(lignes.map(function (l) { return l[cle]; }).filter(function (v) { return v; })).size;
-}
-function pluriel(n, mot, plur) { return n + " " + (n > 1 ? (plur || mot + "s") : mot); }
-
-// Préchargement en arrière-plan des tables des sous-menus (les clics suivants sont alors quasi instantanés).
-function precharger() {
-  (function parcourir(liste) {
-    (liste || []).forEach(function (ch) {
-      if (ch.sousmenu) parcourir(ch.sousmenu);
-      else if (ch.tableId && ch.vue) lignesTable(ch).catch(function () {});
-    });
-  })([].concat.apply([], ENTREES.map(function (e) { return e.sousmenu || []; })));
-}
-
-async function ouvrirControles(entree, choix, c, liste) {
-  liste = liste || entree.sousmenu;
-  vueOuverte = true;
-  ctrlCfg = VUES_CTRL[choix.vue];
-  const jeton = ++ctrlJeton;
-  montrer("vueCtrl");
-  dessinerOnglets(entree, choix, c, liste);
-  $("titreCtrl").textContent = choix.label + " — " + c.label;
-  $("rechercheCtrl").value = "";
-  $("compteurCtrl").textContent = "Chargement…";
-  $("listeCtrl").innerHTML = "";
-  $("chipsChg").innerHTML = "";
-  $("alerteCtrl").innerHTML = "";
-  $("diagCtrl").innerHTML = "";
-  $("filtreLib").textContent = (ctrlCfg.filtreLib || "") + " :";
-  ctrlFiltres = new Set();
-  ctrlLignes = [];
-
-  try {
-    const r = await lireLignesCtrl(choix, c, $("diagCtrl"));
-    if (jeton !== ctrlJeton) return;
-    if (!r.serviceTrouve) {
-      $("alerteCtrl").appendChild(h("div", "alerte", "La colonne « Service en charge du traitement » est introuvable : aucune ligne n'est affichée afin de ne pas montrer des données d'une autre structure. Indiquez son libellé exact dans CHAMPS_CTRL / CHAMPS_2PRO / CHAMPS_2PRO_SANS_AVIS (champ « col »)."));
-    } else {
-      ctrlLignes = r.lignes;
-    }
-    // Une teinte pastel par valeur du filtre (même ordre partout)
-    ctrlTeintes = {};
-    if (ctrlCfg.filtre) {
-      Array.from(new Set(ctrlLignes.map(function (l) { return l[ctrlCfg.filtre] || ""; }))).sort(function (a, b) { return a.localeCompare(b, "fr"); })
-        .forEach(function (v, i) { ctrlTeintes[v] = "t" + (i % 6); });
-    }
-    dessinerCtrl();
-  } catch (err) {
-    console.error(err);
-    if (jeton !== ctrlJeton) return;
-    $("compteurCtrl").textContent = "Impossible de lire la table « " + choix.tableId + " » (identifiant correct ? même document ?).";
-  }
-}
-
-function libChg(v) { return v || "Non renseigné"; }
-
-function remplirCellule(td, col, l) {
-  const v = l[col.cle];
-  if (!v) { td.textContent = "—"; return; }
-  if (col.rendu === "rang") td.appendChild(h("span", "rang", v));
-  else if (col.rendu === "code") td.appendChild(h("span", "code", v));
-  else if (col.rendu === "bonus") td.appendChild(h("span", "bonus", v));
-  else if (col.rendu === "chg") td.appendChild(h("span", "chg " + (ctrlTeintes[v] || "t-tous"), libChg(v)));
-  else td.textContent = v;
-}
-
-// Tableau des lignes d'un groupe. Les colonnes « groupe » sont fusionnées (rowspan) sur les lignes consécutives
-// ayant les mêmes valeurs (groupeSur de la colonne, sinon grouperPar de la vue).
-function construireTable(lignes, cfg) {
-  const nb = lignes.length;
-  const defil = h("div", "ctab-defil");
-  const t = h("table", "ctab");
-  const hr = t.createTHead().insertRow();
-  cfg.colonnes.forEach(function (col) { hr.appendChild(h("th", null, col.titre)); });
-  const tb = t.createTBody();
-
-  const spans = {};
-  cfg.colonnes.forEach(function (col, ci) {
-    if (!col.groupe) return;
-    const cles = col.groupeSur || cfg.grouperPar;
-    const arr = new Array(nb).fill(0);
-    let i = 0;
-    while (i < nb) {
-      let j = i + 1;
-      while (j < nb && cles.every(function (k) { return lignes[j][k] === lignes[i][k]; })) j++;
-      arr[i] = j - i;
-      i = j;
-    }
-    spans[ci] = arr;
-  });
-
-  lignes.forEach(function (l, k) {
-    const tr = tb.insertRow();
-    const debut = k === 0 || !cfg.grouperPar.every(function (c) { return lignes[k][c] === lignes[k - 1][c]; });
-    if (debut) tr.className = "debut";
-    cfg.colonnes.forEach(function (col, ci) {
-      if (col.groupe && !spans[ci][k]) return;
-      const td = tr.insertCell();
-      if (col.groupe) td.rowSpan = spans[ci][k];
-      if (col.cle === "eleve") td.className = "eleve";
-      remplirCellule(td, col, l);
-    });
-  });
-  defil.appendChild(t);
-  return defil;
-}
-
-function dessinerCtrl() {
-  const cfg = ctrlCfg;
-  const cleF = cfg.filtre;
-  const q = norm($("rechercheCtrl").value);
-
-  // Filtre (puces cliquables, sélection multiple ; aucune sélection = tout)
-  $("filtreBloc").classList.toggle("cache", !cleF);
-  const chips = $("chipsChg");
-  chips.innerHTML = "";
-  if (cleF) {
-    const nbPar = {};
-    ctrlLignes.forEach(function (l) { const v = l[cleF] || ""; nbPar[v] = (nbPar[v] || 0) + 1; });
-    const tous = h("button", "chip t-tous" + (ctrlFiltres.size === 0 ? " on" : ""), "Tous");
-    tous.type = "button";
-    tous.appendChild(h("b", null, ctrlLignes.length));
-    tous.addEventListener("click", function () { ctrlFiltres.clear(); dessinerCtrl(); });
-    chips.appendChild(tous);
-    Object.keys(nbPar).sort(function (a, b) { return a.localeCompare(b, "fr"); }).forEach(function (v) {
-      const b = h("button", "chip " + ctrlTeintes[v] + (ctrlFiltres.has(v) ? " on" : ""), libChg(v));
-      b.type = "button";
-      b.appendChild(h("b", null, nbPar[v]));
-      b.addEventListener("click", function () {
-        if (ctrlFiltres.has(v)) ctrlFiltres.delete(v); else ctrlFiltres.add(v);
-        dessinerCtrl();
-      });
-      chips.appendChild(b);
-    });
-  }
-
-  const vus = ctrlLignes.filter(function (l) {
-    if (cleF && ctrlFiltres.size && !ctrlFiltres.has(l[cleF] || "")) return false;
-    return !q || norm([l[cfg.grouper || "etabOri"]].concat(cfg.colonnes.map(function (col) { return l[col.cle]; })).join(" ")).indexOf(q) !== -1;
-  });
-
-  // Regroupement (par établissement d'origine ou d'accueil selon la vue)
-  const cleG = cfg.grouper || "etabOri";
-  const groupes = {};
-  vus.forEach(function (l) {
-    const e = l[cleG] || cfg.groupeVide || "Établissement d'origine non renseigné";
-    (groupes[e] = groupes[e] || []).push(l);
-  });
-
-  const liste = $("listeCtrl");
-  liste.innerHTML = "";
-  const noms = Object.keys(groupes).sort(function (a, b) { return a.localeCompare(b, "fr"); });
-  if (!noms.length) liste.appendChild(h("div", "vide", "Aucune ligne à afficher pour cette structure."));
-
-  const cleTri = cfg.tri || ["eleve"];
-  noms.forEach(function (nom) {
-    const lignesE = groupes[nom].slice().sort(function (a, b) {
-      for (let k = 0; k < cleTri.length; k++) {
-        const d = (a[cleTri[k]] || "").localeCompare(b[cleTri[k]] || "", "fr");
-        if (d) return d;
+      var CH = 200;
+      for (var i = 0; i < rows.length; i += CH) {
+        var part = rows.slice(i, i + CH);
+        var vs = part.map(vals);
+        var data = {};
+        data[S.cols.F] = vs.map(function (v) { return v.F; });
+        data[S.cols.G] = vs.map(function (v) { return v.G; });
+        data[S.cols.T] = vs.map(function (v) { return v.T; });
+        await grist.docApi.applyUserActions([['BulkUpdateRecord', S.tableId, part.map(function (r) { return r.id; }), data]]);
+        setMsg('Écriture… ' + Math.min(i + CH, rows.length) + ' / ' + rows.length, 'info');
       }
-      return cfg.triNum ? (parseFloat(a[cfg.triNum]) || 0) - (parseFloat(b[cfg.triNum]) || 0) : 0;
-    });
-    const premier = function (cle) { const f = lignesE.find(function (l) { return l[cle]; }); return f ? f[cle] : ""; };
+      rows.forEach(function (r) { delete S.chk[r.id]; delete S.man[r.id]; delete S.pick[r.id]; delete S.pc[r.id]; delete S.plist[r.id]; });
+      await loadAll();
+      setMsg(rows.length + ' ligne(s) de ' + CFG.target + ' remplie(s) (PRESENTS F, PRESENTS G et PRESENTS).', 'okk');
+    } catch (e) { setMsg('Erreur : ' + e.message, 'err'); render(); }
+  }
 
-    const det = h("details", "etabo");
-    det.open = true;
-    const sum = h("summary");
-    sum.appendChild(h("span", "eonom", "🏫 " + nom));
-    if (cfg.contact !== false) {
-      const contact = h("span", "eocontact");
-      const tel = premier("tel"), mel = premier("mel");
-      if (tel) { const a = h("a", null, "📞 " + tel); a.href = "tel:" + tel.replace(/\s+/g, ""); a.addEventListener("click", function (ev) { ev.stopPropagation(); }); contact.appendChild(a); }
-      else contact.appendChild(h("span", "absent", "📞 non renseigné"));
-      if (mel) { const a = h("a", null, "✉ " + mel); a.href = "mailto:" + mel; a.addEventListener("click", function (ev) { ev.stopPropagation(); }); contact.appendChild(a); }
-      else contact.appendChild(h("span", "absent", "✉ non renseigné"));
-      sum.appendChild(contact);
-    }
-    sum.appendChild(h("span", "eonb", compterDistincts(lignesE, "eleve") + " élève(s) · " + lignesE.length + " " + cfg.unite));
-    det.appendChild(sum);
+  // ---------- Événements ----------
+  document.getElementById('btnApply').addEventListener('click', writeSelection);
+  document.getElementById('search').addEventListener('input', function (e) { S.search = e.target.value; render(); });
+  document.getElementById('chkHide').addEventListener('change', function (e) { S.hideDone = e.target.checked; render(); });
 
-    if (cfg.sousGroupe) {
-      // Un tableau par formation d'accueil (libellé + code)
-      const sg = cfg.sousGroupe, parSg = {}, ordre = [];
-      lignesE.forEach(function (l) {
-        const k = (l[sg.titre] || "") + "\u0001" + (l[sg.code] || "");
-        if (!parSg[k]) { parSg[k] = []; ordre.push(k); }
-        parSg[k].push(l);
-      });
-      ordre.sort(function (a, b) {
-        return (parSg[a][0][sg.titre] || "").localeCompare(parSg[b][0][sg.titre] || "", "fr") ||
-          (parSg[a][0][sg.code] || "").localeCompare(parSg[b][0][sg.code] || "", "fr");
-      });
-      ordre.forEach(function (k) {
-        const sub = parSg[k], f = sub[0];
-        const ent = h("div", "sg");
-        ent.appendChild(h("span", null, "🎓 " + (f[sg.titre] || "Formation non renseignée")));
-        if (f[sg.code]) ent.appendChild(h("span", "code", f[sg.code]));
-        ent.appendChild(h("span", "eonb", compterDistincts(sub, "eleve") + " élève(s)"));
-        det.appendChild(ent);
-        det.appendChild(construireTable(sub, cfg));
-      });
-    } else {
-      det.appendChild(construireTable(lignesE, cfg));
+  function byId(id) { return S.results.filter(function (r) { return String(r.id) === String(id); })[0]; }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    var h = t.closest ? t.closest('[data-sort]') : null;
+    if (h) {
+      var k = h.dataset.sort;
+      if (S.sort.key === k) S.sort.dir = -S.sort.dir; else { S.sort.key = k; S.sort.dir = 1; }
+      render(); return;
     }
-    liste.appendChild(det);
+    if (t.dataset.filter) { S.filter = t.dataset.filter; render(); }
+    else if (t.dataset.open) { S.open[t.dataset.open] = !S.open[t.dataset.open]; render(); }
+    else if (t.dataset.prop) {
+      var id = t.dataset.prop;
+      S.pick[id] = { F: Number(t.dataset.f), G: Number(t.dataset.g), T: Number(t.dataset.t) };
+      if (S.man[id]) S.man[id].on = false;
+      S.chk[id] = true;
+      if (S.v1) delete S.v1.chk[id];
+      S.open[id] = false;
+      render();
+    }
+    else if (t.dataset.cumall) {
+      var ida = t.dataset.cumall, all = {};
+      (S.plist[ida] || []).forEach(function (x, i) { all[i] = true; });
+      S.pc[ida] = all; render();
+    }
+    else if (t.dataset.cumnone) { S.pc[t.dataset.cumnone] = {}; render(); }
+    else if (t.dataset.cumapply) {
+      var idc = t.dataset.cumapply, c = cum(idc);
+      if (!c.n) { setMsg('Cochez au moins une proposition à cumuler.', 'err'); return; }
+      S.pick[idc] = { F: c.F, G: c.G, T: c.T };
+      if (S.man[idc]) S.man[idc].on = false;
+      S.chk[idc] = true;
+      if (S.v1) delete S.v1.chk[idc];
+      S.open[idc] = false;
+      render();
+    }
   });
-  $("compteurCtrl").textContent = vus.length + " / " + ctrlLignes.length + " ligne(s)";
-}
-$("rechercheCtrl").addEventListener("input", dessinerCtrl);
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.chkall) {
+      var rows = filtered().filter(function (r) { return vals(r); });
+      var on = t.checked;
+      rows.forEach(function (r) { if (on) S.chk[r.id] = true; else delete S.chk[r.id]; });
+      render();
+    } else if (t.dataset.chk) {
+      if (t.checked) S.chk[t.dataset.chk] = true; else delete S.chk[t.dataset.chk];
+      var tr_ = t.closest('tr'); if (tr_) tr_.classList.toggle('checked', t.checked);
+      updateApply();
+    } else if (t.dataset.man) {
+      var r = byId(t.dataset.man);
+      if (!r) return;
+      if (t.checked) {
+        var p = S.pick[r.id], base = p ? p : (r.calc ? r.calc : r.cur);
+        function s(v) { return isEmpty(v) ? '' : String(v); }
+        S.man[r.id] = { on: true, F: s(base.F), G: s(base.G), T: s(base.T) };
+        S.chk[r.id] = true;
+      } else if (S.man[r.id]) {
+        S.man[r.id].on = false;
+      }
+      render();
+    } else if (t.dataset.pc) {
+      var pid = t.dataset.pc;
+      S.pc[pid] = S.pc[pid] || {};
+      if (t.checked) S.pc[pid][t.dataset.pi] = true; else delete S.pc[pid][t.dataset.pi];
+      var el = document.getElementById('cum_' + pid);
+      if (el) el.textContent = cumText(pid);
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.mf && S.man[t.dataset.id]) {
+      S.man[t.dataset.id][t.dataset.mf] = t.value;
+      var r = byId(t.dataset.id);
+      // active / désactive la case d'écriture sans re-rendre (pour garder le focus)
+      var cb = document.querySelector('input[data-chk="' + t.dataset.id + '"]');
+      if (cb && r) {
+        var ok = !!vals(r);
+        cb.disabled = !ok;
+        if (!ok) { cb.checked = false; delete S.chk[r.id]; }
+        else if (!S.chk[r.id]) { S.chk[r.id] = true; cb.checked = true; }
+      }
+      updateApply();
+    }
+  });
+
+  // ---------- Vérifications ----------
+  S.view = 'main';
+  S.v1 = { zero: true, chk: {} };
+  S.v2 = { chk: {} };
+  S.v2list = [];
+  S.vconfirm = null;
+
+  function showView() {
+    var main = S.view === 'main';
+    document.getElementById('chips').style.display = main ? '' : 'none';
+    document.getElementById('out').style.display = main ? '' : 'none';
+    document.getElementById('verPanel').style.display = main ? 'none' : '';
+    var bs = document.querySelectorAll('#verBar button[data-view]');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('primary', bs[i].dataset.view === S.view);
+  }
+  function srcName(niveau) {
+    if (niveau === CFG.sourceA.niveau) return CFG.sourceA.name;
+    for (var i = 0; i < CFG.sources.length; i++) if (CFG.sources[i].niveau === niveau) return CFG.sources[i].name;
+    return niveau;
+  }
+  function filledTotal(r) {
+    var v = r.cur.T;
+    if (isEmpty(v)) return false;
+    if (S.v1.zero && Number(v) === 0) return false;
+    return true;
+  }
+  function v1Rows() {
+    return S.results.filter(function (r) { return !filledTotal(r) && matches(r); }).sort(function (a, b) {
+      return (a.etab + '|' + a.lib).localeCompare(b.etab + '|' + b.lib, 'fr', { numeric: true });
+    });
+  }
+  function v2Groups() {
+    var tl = {};
+    S.results.forEach(function (r) { (tl[r.etab] = tl[r.etab] || []).push(r.lib); });
+    var gs = {}, out = [], q = S.search ? norm(S.search) : '';
+    Object.keys(S.byEtab).forEach(function (etab) {
+      S.byEtab[etab].forEach(function (x) {
+        if (x.used) return;
+        var k = x.niveau + '||' + etab + '||' + x.libmef + '||' + x.mef5 + '||' + x.lib6;
+        var g = gs[k];
+        if (!g) {
+          g = gs[k] = { key: k, niveau: x.niveau, tid: x.tid, etab: etab, libmef: x.libmef, mef5: x.mef5, lib6: x.lib6, dnc: x.dnc, ids: [], F: 0, G: 0, divs: {}, libs: tl[etab] || null };
+          out.push(g);
+        }
+        g.ids.push(x.rid);
+        if (x.sexe === '2') g.F++; else if (x.sexe === '1') g.G++;
+        if (x.div) g.divs[x.div] = (g.divs[x.div] || 0) + 1;
+      });
+    });
+    var tmn = {};
+    S.results.forEach(function (r) {
+      if (!r.mnemo) return;
+      var kk = norm(r.mnemo);
+      (tmn[kk] = tmn[kk] || []).push(r.lib + (r.ville ? ' – ' + r.ville : ''));
+    });
+    (S.Arows || []).forEach(function (x) {
+      if (x.used) return;
+      var k = 'A||' + x.key;
+      var g = gs[k];
+      if (!g) {
+        g = gs[k] = { key: k, niveau: x.niveau, tid: x.tid, etab: '', libmef: x.lib, mef5: '', lib6: x.mn, dnc: x.den + (x.ville ? ' · ' + x.ville : ''), ids: [], F: 0, G: 0, divs: {}, libs: tmn[x.nm] || null, isA: true };
+        out.push(g);
+      }
+      g.ids.push(x.rid);
+      g.F += x.nf; g.G += x.ng;
+      if (x.div) g.divs[x.div] = (g.divs[x.div] || 0) + 1;
+    });
+    out = out.filter(function (g) { return searchOK(g.etab + ' ' + g.dnc + ' ' + g.libmef + ' ' + g.mef5 + ' ' + g.lib6); });
+    out.sort(function (a, b) { return (a.etab + '|' + a.libmef + '|' + a.niveau).localeCompare(b.etab + '|' + b.libmef + '|' + b.niveau, 'fr', { numeric: true }); });
+    return out;
+  }
+  function checkedV1() { return v1Rows().filter(function (r) { return S.v1.chk[r.id]; }); }
+  function checkedV2() { S.v2list = v2Groups(); return S.v2list.filter(function (g) { return S.v2.chk[g.key]; }); }
+
+  function updateVCount() {
+    var b = document.getElementById('vdel');
+    if (!b) return;
+    var n = S.view === 'verif1' ? checkedV1().length : checkedV2().length;
+    b.disabled = n === 0;
+    b.textContent = 'Supprimer les lignes cochées « normal » (' + n + (S.view === 'verif1' ? '' : ' groupe' + (n > 1 ? 's' : '')) + ')';
+  }
+
+  function pendHtml(r) {
+    var v = vals(r);
+    if (!v) return '';
+    return '<div class="diff">En attente : F ' + v.F + ' · G ' + v.G + ' · Total ' + v.T + (S.chk[r.id] ? ' (à écrire avec « Remplir la table »)' : '') + '</div>';
+  }
+  function renderVerif() {
+    showView();
+    var el = document.getElementById('verPanel');
+    if (S.view === 'main') { el.innerHTML = ''; return; }
+    var h = '', MAXV = 500;
+    if (S.view === 'verif1') {
+      var rows = v1Rows();
+      var all = rows.length > 0 && rows.every(function (r) { return S.v1.chk[r.id]; });
+      h += '<h3>Vérification 1 — lignes de ' + esc(CFG.target) + ' dont « ' + esc(CFG.tcols.T) + ' » n’est pas renseigné (' + rows.length + ')</h3>' +
+        '<p class="muted">Cochez « Normal » quand l’absence d’effectif est normale : ces lignes seront supprimées de ' + esc(CFG.target) + '. Les lignes non cochées restent dans la table. Le statut indique si une correspondance a été trouvée dans ' + esc(CFG.sources[0].name) + ' / ' + esc(CFG.sources[1].name) + (S.Atid ? ' / ' + esc(CFG.sourceA.name) : '') + '.</p>' +
+        '<p><label><input type="checkbox" data-v1zero="1"' + (S.v1.zero ? ' checked' : '') + '> Considérer la valeur 0 comme « non renseignée »</label></p>';
+      h += actionBar();
+      h += '<table><thead><tr><th class="c"><input type="checkbox" data-vall="1"' + (all ? ' checked' : '') + ' title="Tout cocher « normal »"></th>' +
+        '<th>Normal ?</th><th>' + esc(CFG.tcols.etab) + '</th><th>' + esc(CFG.optcols.libetab) + '</th><th>' + esc(CFG.tcols.lib) + '</th><th>' + esc(CFG.tcols.code) + '</th><th>' + esc(CFG.tcols.mnemo) + '</th><th class="num">' + esc(CFG.tcols.T) + '</th><th>Analyse</th><th></th></tr></thead><tbody>';
+      rows.slice(0, MAXV).forEach(function (r) {
+        var st = r.calc ? '<span class="tag t-code">Correspondance trouvée (Total ' + r.calc.T + ')</span>' : '<span class="tag t-none">Aucune correspondance</span>';
+        h += '<tr' + (S.v1.chk[r.id] ? ' class="checked"' : '') + '><td class="c"><input type="checkbox" data-vk="1" data-vid="' + r.id + '"' + (S.v1.chk[r.id] ? ' checked' : '') + '></td>' +
+          '<td>' + (S.v1.chk[r.id] ? 'Normal → supprimer' : 'À traiter') + '</td>' +
+          '<td>' + esc(r.etab) + '</td><td>' + esc(r.libetab) + '</td><td>' + esc(r.lib) + '</td><td>' + esc(r.code) + '</td><td>' + esc(r.mnemo) + '</td>' +
+          '<td class="num">' + esc(isEmpty(r.cur.T) ? '' : r.cur.T) + '</td><td>' + st + pendHtml(r) + '</td>' +
+          '<td><button class="small" data-open="' + r.id + '">' + (S.open[r.id] ? 'Fermer' : 'Propositions') + '</button></td></tr>';
+        if (S.open[r.id]) h += '<tr><td colspan="10">' + detail(r) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      if (!rows.length) h += '<p class="muted">Aucune ligne concernée.</p>';
+      if (rows.length > MAXV) h += '<p class="muted">' + MAXV + ' premières lignes affichées sur ' + rows.length + ' – utilisez le filtre. « Tout cocher » porte sur toutes les lignes filtrées.</p>';
+    } else {
+      var gs = v2Groups();
+      S.v2list = gs;
+      var tot = gs.reduce(function (a, g) { return a + g.ids.length; }, 0);
+      var all2 = gs.length > 0 && gs.every(function (g) { return S.v2.chk[g.key]; });
+      h += '<h3>Vérification 2 — lignes de ' + esc(CFG.sources[0].name) + ', ' + esc(CFG.sources[1].name) + (S.Atid ? ' et ' + esc(CFG.sourceA.name) : '') + ' non utilisées pour alimenter ' + esc(CFG.target) + ' (' + tot + ' ligne(s), ' + gs.length + ' groupe(s))</h3>' +
+        '<p class="muted">Les lignes sont regroupées par table, établissement, formation, code et mnémonique. Cochez « Normal » quand leur non-utilisation est normale : toutes les lignes du groupe seront supprimées de leur table.</p>';
+      h += actionBar();
+      h += '<table><thead><tr><th class="c"><input type="checkbox" data-vall="1"' + (all2 ? ' checked' : '') + ' title="Tout cocher « normal »"></th>' +
+        '<th>Normal ?</th><th>Table</th><th>etab</th><th>dnc</th><th>libmef</th><th>Code</th><th>Mnémo</th><th class="num">Lignes</th><th class="num">F</th><th class="num">G</th><th>Classes (Div1)</th><th>Formations de cet établissement dans ' + esc(CFG.target) + '</th></tr></thead><tbody>';
+      gs.slice(0, MAXV).forEach(function (g, i) {
+        var dv = Object.keys(g.divs).sort().map(function (d) { return d + ' (' + g.divs[d] + ')'; }).join(', ');
+        var libs = g.libs ? (function () { var u = g.libs.filter(function (x, j) { return g.libs.indexOf(x) === j; }); return u.slice(0, 4).join(' · ') + (u.length > 4 ? ' … (+' + (u.length - 4) + ')' : ''); })() : (g.isA ? '<span class="diff">Aucune formation de même mnémonique dans ' + esc(CFG.target) + '</span>' : '<span class="diff">Établissement absent de ' + esc(CFG.target) + '</span>');
+        h += '<tr' + (S.v2.chk[g.key] ? ' class="checked"' : '') + '><td class="c"><input type="checkbox" data-vk="2" data-vid="' + i + '"' + (S.v2.chk[g.key] ? ' checked' : '') + '></td>' +
+          '<td>' + (S.v2.chk[g.key] ? 'Normal → supprimer' : 'À traiter') + '</td>' +
+          '<td>' + esc(srcName(g.niveau)) + '</td><td>' + esc(g.etab) + '</td><td>' + esc(g.dnc) + '</td><td>' + esc(g.libmef) + '</td><td>' + esc(g.mef5) + '</td><td>' + esc(g.lib6) + '</td>' +
+          '<td class="num">' + g.ids.length + '</td><td class="num">' + g.F + '</td><td class="num">' + g.G + '</td><td>' + esc(dv) + '</td><td>' + (g.libs ? esc(libs) : libs) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      if (!gs.length) h += '<p class="muted">Aucune ligne non utilisée : toutes les lignes des tables CONSTAT ont servi.</p>';
+      if (gs.length > MAXV) h += '<p class="muted">' + MAXV + ' premiers groupes affichés sur ' + gs.length + ' – utilisez le filtre. « Tout cocher » porte sur tous les groupes filtrés.</p>';
+    }
+    el.innerHTML = h;
+    updateVCount();
+  }
+
+  function actionBar() {
+    var h = '<div class="bar" style="position:static"><button id="vdel" class="primary" data-vdel="1" disabled>Supprimer les lignes cochées « normal » (0)</button></div>';
+    if (S.vconfirm) {
+      var txt;
+      if (S.view === 'verif1') {
+        var n = checkedV1().length;
+        txt = 'Supprimer définitivement <b>' + n + '</b> ligne(s) de « ' + esc(CFG.target) + ' » ?';
+      } else {
+        var cg = checkedV2(), byT = {};
+        cg.forEach(function (g) { byT[srcName(g.niveau)] = (byT[srcName(g.niveau)] || 0) + g.ids.length; });
+        txt = 'Supprimer définitivement ' + Object.keys(byT).map(function (k) { return '<b>' + byT[k] + '</b> ligne(s) de « ' + esc(k) + ' »'; }).join(' et ') + ' ?';
+      }
+      h += '<div class="confirm"><p class="warn">' + txt + ' Cette action modifie vos tables Grist.</p>' +
+        '<button class="primary" data-vconfirm="1">Confirmer la suppression</button> <button data-vcancel="1">Annuler</button></div>';
+    }
+    return h;
+  }
+
+  async function doVDelete() {
+    var CH = 500;
+    try {
+      var total = 0, msg;
+      if (S.view === 'verif1') {
+        var ids = checkedV1().map(function (r) { return r.id; });
+        for (var i = 0; i < ids.length; i += CH) await grist.docApi.applyUserActions([['BulkRemoveRecord', S.tableId, ids.slice(i, i + CH)]]);
+        total = ids.length;
+        S.v1.chk = {};
+        S.chk = {}; S.man = {}; S.pick = {}; S.pc = {}; S.plist = {}; S.open = {};
+        msg = total + ' ligne(s) supprimée(s) de ' + CFG.target + '.';
+      } else {
+        var cg = checkedV2(), byTid = {};
+        cg.forEach(function (g) { (byTid[g.tid] = byTid[g.tid] || []).push.apply(byTid[g.tid], g.ids); });
+        var tids = Object.keys(byTid);
+        for (var k = 0; k < tids.length; k++) {
+          var arr = byTid[tids[k]];
+          for (var j = 0; j < arr.length; j += CH) await grist.docApi.applyUserActions([['BulkRemoveRecord', tids[k], arr.slice(j, j + CH)]]);
+          total += arr.length;
+        }
+        S.v2.chk = {};
+        msg = total + ' ligne(s) supprimée(s) des tables CONSTAT.';
+      }
+      S.vconfirm = null;
+      await loadAll();
+      setMsg(msg, 'okk');
+    } catch (e) { setMsg('Erreur pendant la suppression : ' + e.message, 'err'); renderVerif(); }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.dataset.view) { S.view = t.dataset.view; S.vconfirm = null; if (S.view === 'main') render(); renderVerif(); }
+    else if (t.dataset.vdel) { S.vconfirm = true; renderVerif(); }
+    else if (t.dataset.vcancel) { S.vconfirm = null; renderVerif(); }
+    else if (t.dataset.vconfirm) { doVDelete(); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.v1zero) { S.v1.zero = t.checked; S.v1.chk = {}; S.vconfirm = null; renderVerif(); }
+    else if (t.dataset.vall) {
+      var on = t.checked;
+      if (S.view === 'verif1') v1Rows().forEach(function (r) { if (on) S.v1.chk[r.id] = true; else delete S.v1.chk[r.id]; });
+      else v2Groups().forEach(function (g) { if (on) S.v2.chk[g.key] = true; else delete S.v2.chk[g.key]; });
+      S.vconfirm = null; renderVerif();
+    } else if (t.dataset.vk) {
+      if (t.dataset.vk === '1') { if (t.checked) { S.v1.chk[t.dataset.vid] = true; delete S.chk[t.dataset.vid]; } else delete S.v1.chk[t.dataset.vid]; }
+      else { var g = S.v2list[Number(t.dataset.vid)]; if (g) { if (t.checked) S.v2.chk[g.key] = true; else delete S.v2.chk[g.key]; } }
+      S.vconfirm = null;
+      var tr_ = t.closest('tr');
+      if (tr_) { tr_.classList.toggle('checked', t.checked); tr_.cells[1].textContent = t.checked ? 'Normal → supprimer' : 'À traiter'; }
+      var cf = document.querySelector('#verPanel .confirm'); if (cf) cf.remove();
+      updateVCount();
+    }
+  });
+
+  // ---------- Import Excel (remplacement d'une table) ----------
+  var impName = null;
+  var xlsxPromise = null;
+  function loadXLSX() {
+    if (window.XLSX) return Promise.resolve();
+    if (!xlsxPromise) xlsxPromise = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = resolve;
+      sc.onerror = function () { xlsxPromise = null; reject(new Error('La bibliothèque de lecture Excel n’a pas pu être chargée (accès à cdnjs.cloudflare.com bloqué ?).')); };
+      document.head.appendChild(sc);
+    });
+    return xlsxPromise;
+  }
+  (function buildImpBar() {
+    var bar = document.getElementById('impBar');
+    [CFG.target, CFG.sources[0].name, CFG.sources[1].name, CFG.sourceA.name].forEach(function (n) {
+      var b = document.createElement('button');
+      b.textContent = '📥 ' + n;
+      b.dataset.imp = n;
+      bar.appendChild(b);
+    });
+    var eb = document.createElement('button');
+    eb.textContent = '📤 Exporter ' + CFG.target + ' (Excel)';
+    eb.dataset.export = '1';
+    bar.appendChild(eb);
+    var f = document.createElement('input');
+    f.type = 'file'; f.id = 'fileImp'; f.accept = '.xlsx,.xlsm,.xls,.csv'; f.style.display = 'none';
+    bar.appendChild(f);
+  })();
+
+  // métadonnées des colonnes (libellé, type, formule, position) — facultatives
+  async function colMeta(tableId) {
+    try {
+      var tt = await grist.docApi.fetchTable('_grist_Tables');
+      var tc = await grist.docApi.fetchTable('_grist_Tables_column');
+      var ref = null, out = {}, i;
+      for (i = 0; i < tt.id.length; i++) if (tt.tableId[i] === tableId) ref = tt.id[i];
+      for (i = 0; i < tc.id.length; i++) {
+        if (tc.parentId[i] === ref) out[tc.colId[i]] = { label: tc.label[i] || tc.colId[i], type: tc.type[i] || '', isFormula: !!tc.isFormula[i], formula: tc.formula[i] || '', pos: tc.parentPos[i] };
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+
+  S.expOff = {};
+  async function openExport() {
+    try {
+      setMsg('Préparation de l’export…', 'info');
+      await loadXLSX();
+      var t = await grist.docApi.fetchTable(S.tableId);
+      var meta = await colMeta(S.tableId);
+      var keys = Object.keys(t).filter(function (k) { return k !== 'id' && k !== 'manualSort'; });
+      if (meta) keys.sort(function (a, b) {
+        var pa = meta[a] ? meta[a].pos : 1e12, pb = meta[b] ? meta[b].pos : 1e12;
+        return pa - pb;
+      });
+      S.exp = { t: t, keys: keys, meta: meta };
+      renderExport();
+      setMsg('', '');
+    } catch (err) { setMsg('Erreur pendant l’export : ' + err.message, 'err'); }
+  }
+  function renderExport() {
+    var el = document.getElementById('expPanel'), X = S.exp;
+    if (!X) { el.innerHTML = ''; return; }
+    var h = '<div class="exp"><b>Export de ' + esc(CFG.target) + '</b> — ' + X.t.id.length + ' ligne(s). Décochez les colonnes à ne pas exporter :<p>';
+    X.keys.forEach(function (k) {
+      var m = X.meta && X.meta[k];
+      var tag = m ? (m.isFormula && m.formula ? ' <span class="muted">(formule)</span>' : (m.type ? ' <span class="muted">(' + esc(m.type) + ')</span>' : '')) : '';
+      h += '<label><input type="checkbox" data-expk="' + esc(k) + '"' + (S.expOff[k] ? '' : ' checked') + '> ' + esc(m ? m.label : k) + tag + '</label>';
+    });
+    h += '</p><button data-expall="1" class="small">Tout cocher</button> <button data-expall="0" class="small">Tout décocher</button> ' +
+      '<button class="primary" data-expgo="1">Télécharger le fichier Excel</button> <button data-expclose="1">Fermer</button></div>';
+    el.innerHTML = h;
+  }
+  function downloadExport() {
+    var X = S.exp;
+    try {
+      var keys = X.keys.filter(function (k) { return !S.expOff[k]; });
+      if (!keys.length) { setMsg('Cochez au moins une colonne à exporter.', 'err'); return; }
+      var aoa = [keys.map(function (k) { return X.meta && X.meta[k] ? X.meta[k].label : k; })];
+      for (var r = 0; r < X.t.id.length; r++) {
+        aoa.push(keys.map(function (k) {
+          var v = X.t[k][r];
+          return (v && typeof v === 'object') ? JSON.stringify(v) : v;
+        }));
+      }
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), CFG.target.substring(0, 31));
+      XLSX.writeFile(wb, CFG.target + '_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+      setMsg('Export lancé : ' + (aoa.length - 1) + ' ligne(s), ' + keys.length + ' colonne(s). Si aucun fichier n’apparaît, le navigateur bloque peut-être les téléchargements depuis Grist.', 'okk');
+    } catch (err) { setMsg('Erreur pendant l’export : ' + err.message, 'err'); }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.dataset.export) openExport();
+    else if (t.dataset.expgo) downloadExport();
+    else if (t.dataset.expclose) { S.exp = null; renderExport(); }
+    else if (t.dataset.expall && S.exp) {
+      S.exp.keys.forEach(function (k) { if (t.dataset.expall === '1') delete S.expOff[k]; else S.expOff[k] = true; });
+      renderExport();
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.expk !== undefined) { if (t.checked) delete S.expOff[t.dataset.expk]; else S.expOff[t.dataset.expk] = true; }
+  });
+
+  function requiredFor(name) {
+    if (name === CFG.sourceA.name) return [CFG.sourceA.cols.mn, CFG.sourceA.cols.lib];
+    if (name === CFG.target) return [CFG.tcols.etab, CFG.tcols.lib];
+    return [CFG.scols.etab, CFG.scols.libmef, CFG.scols.sexe];
+  }
+
+  function guessKind(rows, idx) {
+    var any = false;
+    for (var i = 0; i < rows.length; i++) {
+      var v = rows[i][idx];
+      if (v === null || v === undefined || v === '') continue;
+      any = true;
+      if (typeof v !== 'number') return 'string';
+    }
+    return any ? 'number' : 'string';
+  }
+
+  async function prepareImport() {
+    var I = S.imp;
+    var ws = I.wb.Sheets[I.sheet];
+    var arr = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true, blankrows: false });
+    if (arr.length < 2) throw new Error('La feuille « ' + I.sheet + ' » ne contient pas de données (il faut une ligne d’en-têtes puis des lignes).');
+    var ids = await grist.docApi.listTables();
+    I.tableId = await resolveTableId(I.name, ids);
+    var t = await grist.docApi.fetchTable(I.tableId);
+    I.meta = await colMeta(I.tableId);
+    var keys = Object.keys(t).filter(function (k) { return k !== 'id' && k !== 'manualSort'; });
+    var body = arr.slice(1).filter(function (r) {
+      return r.some(function (v) { return v !== null && v !== undefined && v !== ''; });
+    });
+    var keepAll = (I.name === CFG.target);   // AFFECTATION : import intégral, colonnes manquantes créées (option)
+    var headers = arr[0].map(function (h) { return h == null ? '' : String(h).trim(); });
+    I.map = []; I.unknown = []; I.newCols = []; I.formulaCols = []; I.dups = [];
+    if (I.create === undefined) I.create = true;
+    var used = {};
+    headers.forEach(function (h, idx) {
+      if (!h && keepAll) {
+        var has = body.some(function (r) { return r[idx] !== null && r[idx] !== undefined && r[idx] !== ''; });
+        if (has) h = 'Colonne ' + (idx + 1);
+      }
+      if (!h) return;
+      var key = findKey(keys, h);
+      if (key && used[key]) { I.dups.push(h); return; }          // en-tête en double : ignoré
+      if (key) {
+        used[key] = 1;
+        var m = I.meta && I.meta[key];
+        if (m && m.isFormula && m.formula) I.formulaCols.push({ header: h, key: key });   // colonne de formule : non importable
+        else I.map.push({ idx: idx, key: key, header: h });
+      } else if (keepAll) I.newCols.push({ idx: idx, label: h, kind: guessKind(body, idx) });
+      else I.unknown.push(h);
+    });
+    I.missing = keys.filter(function (k) { return !used[k]; });
+    var mapped = I.map.concat(I.formulaCols).map(function (m) { return m.key; });
+    var allLabels = headers.filter(function (h) { return h; });
+    I.requiredMissing = requiredFor(I.name).filter(function (w) { return !findKey(mapped, w) && !(keepAll && findKey(allLabels, w)); });
+    I.block = !keepAll && I.requiredMissing.length > 0;
+    I.oldIds = t.id.slice();
+    I.sample = {};
+    keys.forEach(function (k) {
+      var kind = 'unknown';
+      for (var i = 0; i < t.id.length; i++) {
+        var v = t[k][i];
+        if (v !== null && v !== undefined && v !== '') { kind = typeof v; break; }
+      }
+      var m = I.meta && I.meta[k];
+      if (m && /^(Text|Choice)$/.test(m.type)) kind = 'string';
+      else if (m && /^(Numeric|Int)$/.test(m.type)) kind = 'number';
+      I.sample[k] = kind;
+    });
+    I.rows = body;
+    renderImport();
+  }
+
+  function renderImport() {
+    var I = S.imp, el = document.getElementById('impPanel');
+    if (!I) { el.innerHTML = ''; return; }
+    var keepAll = (I.name === CFG.target);
+    var h = '<div class="imp"><h3>Remplacer « ' + esc(I.name) + ' » par le fichier « ' + esc(I.file) + ' »</h3>';
+    if (I.wb.SheetNames.length > 1) {
+      h += '<p>Feuille : <select data-impsheet="1">' + I.wb.SheetNames.map(function (n) {
+        return '<option' + (n === I.sheet ? ' selected' : '') + '>' + esc(n) + '</option>';
+      }).join('') + '</select></p>';
+    }
+    h += '<ul><li><b>' + I.rows.length + '</b> ligne(s) dans le fichier, <b>' + I.oldIds.length + '</b> ligne(s) actuellement dans la table</li>' +
+      '<li><b>' + I.map.length + '</b> colonne(s) importée(s) dans des colonnes existantes de la table</li>';
+    if (I.formulaCols.length) h += '<li class="warn">Colonnes de formule dans Grist, non importables (valeurs recalculées par Grist) : ' + esc(I.formulaCols.map(function (c) { return c.header + ' → ' + c.key; }).join(', ')) + '</li>';
+    if (I.dups.length) h += '<li>En-têtes en double dans le fichier, ignorés : ' + esc(I.dups.join(', ')) + '</li>';
+    if (keepAll) {
+      if (I.newCols.length) h += '<li><b>' + I.newCols.length + '</b> colonne(s) du fichier absente(s) de la table : ' + esc(I.newCols.map(function (c) { return c.label; }).join(', ')) +
+        '<br><label><input type="checkbox" data-impcreate="1"' + (I.create ? ' checked' : '') + '> Créer ces colonnes dans la table (sinon elles sont ignorées)</label></li>';
+      h += '<li>Import intégral : toutes les lignes du fichier sont importées telles quelles, doublons compris (seules les lignes totalement vides sont ignorées).</li>';
+    } else if (I.unknown.length) {
+      h += '<li>Colonnes du fichier ignorées (absentes de la table) : ' + esc(I.unknown.join(', ')) + '</li>';
+    }
+    if (I.missing.length) h += '<li>Colonnes de la table absentes du fichier (resteront vides) : ' + esc(I.missing.join(', ')) + '</li>';
+    h += '</ul>';
+    h += '<details><summary>Correspondance des colonnes (en-tête Excel → colonne Grist, type)</summary><table><thead><tr><th>Excel</th><th>Grist</th><th>Type</th></tr></thead><tbody>' +
+      I.map.map(function (m) { var mt = I.meta && I.meta[m.key]; return '<tr><td>' + esc(m.header) + '</td><td>' + esc(m.key) + '</td><td>' + esc(mt ? mt.type : '') + '</td></tr>'; }).join('') +
+      '</tbody></table></details>';
+    if (I.block) h += '<p class="warn">Colonnes indispensables absentes du fichier : ' + esc(I.requiredMissing.join(', ')) + '. Remplacement impossible.</p>';
+    else {
+      if (I.requiredMissing.length) h += '<p class="warn">Attention : colonnes utilisées par le widget absentes du fichier : ' + esc(I.requiredMissing.join(', ')) + '.</p>';
+      h += '<p class="warn">Les ' + I.oldIds.length + ' lignes actuelles de « ' + esc(I.name) + ' » seront supprimées et remplacées par celles du fichier.' +
+        (keepAll ? ' Les valeurs PRESENTS, PRESENTS F et PRESENTS G déjà écrites seront perdues si le fichier ne les contient pas.' : '') + '</p>';
+    }
+    h += '<button class="primary" data-impgo="1"' + (I.block ? ' disabled' : '') + '>Remplacer la table</button> ' +
+      '<button data-impcancel="1">Annuler</button></div>';
+    el.innerHTML = h;
+  }
+
+  function convVal(v, kind) {
+    if (v === null || v === undefined || v === '') return kind === 'string' ? '' : null;
+    if (kind === 'string') return String(v);
+    if (kind === 'number' && typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Number(v);
+    return v;
+  }
+
+  async function doImport() {
+    var I = S.imp;
+    if (!I) return;
+    var added = false;
+    try {
+      // 1. création des colonnes manquantes (AFFECTATION, si l'option est cochée)
+      var toCreate = I.create === false ? [] : (I.newCols || []);
+      for (var c = 0; c < toCreate.length; c++) {
+        var nc = toCreate[c];
+        var res = await grist.docApi.applyUserActions([['AddColumn', I.tableId, nc.label, { type: nc.kind === 'number' ? 'Numeric' : 'Text', label: nc.label, isFormula: false }]]);
+        var rv = res && res.retValues && res.retValues[0];
+        var colId = (rv && rv.colId) || nc.label;
+        I.sample[colId] = nc.kind;
+        I.map.push({ idx: nc.idx, key: colId, header: nc.label });
+      }
+      I.newCols = [];
+      // 2. ajout de toutes les lignes du fichier
+      var CH = 500;
+      for (var i = 0; i < I.rows.length; i += CH) {
+        var part = I.rows.slice(i, i + CH);
+        var cols = {};
+        I.map.forEach(function (m) {
+          cols[m.key] = part.map(function (r) { return convVal(r[m.idx], I.sample[m.key]); });
+        });
+        await grist.docApi.applyUserActions([['BulkAddRecord', I.tableId, part.map(function () { return null; }), cols]]);
+        added = true;
+        setMsg('Import… ' + Math.min(i + CH, I.rows.length) + ' / ' + I.rows.length + ' lignes ajoutées', 'info');
+      }
+      // 3. contrôle : les valeurs du fichier ont-elles bien été conservées par Grist ?
+      var lost = [];
+      try {
+        var chk = await grist.docApi.fetchTable(I.tableId);
+        var oldSet = {};
+        I.oldIds.forEach(function (id) { oldSet[id] = true; });
+        I.map.forEach(function (m) {
+          var expected = 0, kept = 0, q;
+          I.rows.forEach(function (r) { var v = r[m.idx]; if (v !== null && v !== undefined && v !== '') expected++; });
+          for (q = 0; q < chk.id.length; q++) {
+            if (oldSet[chk.id[q]]) continue;
+            var v2 = chk[m.key][q];
+            if (v2 !== null && v2 !== undefined && v2 !== '') kept++;
+          }
+          if (kept < expected) lost.push(m.header + ' (' + kept + '/' + expected + ' valeurs conservées)');
+        });
+      } catch (e3) { lost = []; }
+      // 4. suppression des anciennes lignes
+      for (var j = 0; j < I.oldIds.length; j += CH) {
+        await grist.docApi.applyUserActions([['BulkRemoveRecord', I.tableId, I.oldIds.slice(j, j + CH)]]);
+      }
+      var n = I.rows.length, name = I.name, fcols = I.formulaCols.map(function (x) { return x.header; });
+      S.imp = null; renderImport();
+      S.chk = {}; S.man = {}; S.pick = {}; S.pc = {}; S.plist = {}; S.open = {};
+      await loadAll();
+      var extra = '';
+      if (fcols.length) extra += ' Colonnes de formule non importées : ' + fcols.join(', ') + '.';
+      if (lost.length) extra += ' Attention, valeurs non conservées par Grist (type de colonne incompatible ?) : ' + lost.join(', ') + '.';
+      setMsg('« ' + name + ' » remplacée : ' + n + ' ligne(s) importée(s).' + extra, (lost.length || fcols.length) ? 'err' : 'okk');
+    } catch (e) {
+      setMsg('Erreur pendant l’import : ' + e.message + (added ? ' — des lignes ont pu être ajoutées sans suppression des anciennes : vérifiez la table.' : ' — les lignes de la table n’ont pas été supprimées (des colonnes ont pu être créées).'), 'err');
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.dataset.imp) {
+      loadXLSX().catch(function () {});
+      impName = t.dataset.imp;
+      var f = document.getElementById('fileImp');
+      f.value = '';
+      f.click();
+    } else if (t.dataset.impgo) { doImport(); }
+    else if (t.dataset.impcancel) { S.imp = null; renderImport(); setMsg('', ''); render(); }
+  });
+  document.addEventListener('change', async function (e) {
+    var t = e.target;
+    try {
+      if (t.id === 'fileImp' && t.files && t.files[0]) {
+        var file = t.files[0];
+        await loadXLSX();
+        var buf = await file.arrayBuffer();
+        var wb = XLSX.read(buf, { type: 'array' });
+        S.imp = { name: impName, file: file.name, wb: wb, sheet: wb.SheetNames[0] };
+        setMsg('', '');
+        await prepareImport();
+      } else if (t.dataset.impcreate && S.imp) {
+        S.imp.create = t.checked;
+      } else if (t.dataset.impsheet && S.imp) {
+        S.imp.sheet = t.value;
+        await prepareImport();
+      }
+    } catch (err) { S.imp = null; renderImport(); setMsg('Erreur de lecture du fichier : ' + err.message, 'err'); }
+  });
+
+  // ---------- Démarrage ----------
+  grist.ready({ requiredAccess: 'full' });
+  loadAll().catch(function (e) { setMsg('Erreur : ' + e.message, 'err'); });
+})();
 </script>
 </body>
 </html>
