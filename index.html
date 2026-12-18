@@ -274,11 +274,12 @@ const SOUS_CHOIX_NOMENCLATURES = [
 ];
 
 const ENTREES = [
-  { classe: "e1", label: "Contrôle de la saisie des nomenclatures (février - avril)",         tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX_NOMENCLATURES },
+  { classe: "e1", label: "Contrôle de la saisie des nomenclatures (février - avril)",         tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX_NOMENCLATURES, structures: ["SRAIOLDS"] },
   { classe: "e2", label: "Contrôle de la saisie des candidatures (avril - juin)",             tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX },
   { classe: "e3", label: "Contrôle de l'admission (juin)",                                    tableId: null,               rendu: "sousmenu", sousmenu: SOUS_CHOIX_ADMISSION },
-  { classe: "e4", label: "Saisie des places vacantes - Tours suivants (juillet - septembre)", tableId: null,               rendu: "tableau" }
+  { classe: "e4", label: "Saisie des places vacantes - Tours suivants (juillet - septembre)", tableId: null,               rendu: "tableau", structures: [] }
 ];
+// structures : liste des cartes (CASES) où l'entrée apparaît ; absente = toutes ; [] = entrée masquée partout.
 
 // Colonnes de la table AFFECTATION_1ERE.
 // Le widget cherche chaque colonne par son libellé (motifs listés par ordre de préférence).
@@ -376,12 +377,16 @@ const CHAMPS_RAPPROCHEMENT = [
 
 // Colonnes de la table Rapprochement pour la liste « Bonus départementaux » (+ colonne Oui/Non « Vérifié » facultative).
 const CHAMPS_RAPP_BD = CHAMPS_RAPPROCHEMENT.concat([
+  { cle: "libFormation", nom: "Libellé de la formation d'accueil", col: null, facultatif: true, affiche: true, motifs: ["libelle de la formation d accueil", "libelle formation d accueil", "libelle de la formation accueil", "libelle formation accueil"], exclure: ["mnemonique", "code"] },
+  { cle: "denomAcc", nom: "Dénomination complémentaire de l'établissement d'accueil", col: null, facultatif: true, affiche: true, motifs: ["denomination complementaire de l etablissement d accueil", "denomination complementaire etablissement accueil", "denomination complementaire accueil", "denomination complementaire"], exclure: ["origine"] },
   { cle: "verifie", nom: "Vérifié (Oui/Non)", col: null, facultatif: true, motifs: ["verifie", "verifiee", "verification"], exclure: [] }
 ]);
 const COLONNES_BD = [
-  { cle: "idAcc",   titre: "Identifiant établissement d'accueil" },
-  { cle: "mnemo",   titre: "Mnémonique formation d'accueil", rendu: "code" },
-  { cle: "codeSpe", titre: "Code de spécialité", rendu: "code" },
+  { cle: "idAcc",        titre: "Identifiant établissement d'accueil" },
+  { cle: "denomAcc",     titre: "Dénomination complémentaire de l'établissement d'accueil" },
+  { cle: "mnemo",        titre: "Mnémonique formation d'accueil", rendu: "code" },
+  { cle: "libFormation", titre: "Libellé de la formation d'accueil" },
+  { cle: "codeSpe",      titre: "Code de spécialité", rendu: "code" },
   { cle: "idOri",   titre: "Identifiant établissement d'origine" },
   { cle: "bonus",   titre: "Bonus", rendu: "bonus" },
   { cle: "verifie", titre: "Vérifié", rendu: "case" }
@@ -551,7 +556,8 @@ function afficher() {
     const carte = h("div", "carte");
     carte.appendChild(h("div", "case", c.label));
     const bloc = h("div", "entrees");
-    ENTREES.forEach(function (e) { bloc.appendChild(creerEntree(e, c)); });
+    ENTREES.filter(function (e) { return !e.structures || e.structures.indexOf(c.label) !== -1; })
+      .forEach(function (e) { bloc.appendChild(creerEntree(e, c)); });
     carte.appendChild(bloc);
     grille.appendChild(carte);
   });
@@ -1159,7 +1165,8 @@ async function evaluerListe(def) {
     const retenue = def.regles.some(function (r) { return r.mnemo === mn && (r.speDifferentDe === undefined || spe !== r.speDifferentDe); });
     if (!retenue) return;
     lignes.push({
-      rowId: rowId, idAcc: String(R.valeur("idAcc", i)).trim(), mnemo: String(R.valeur("mnemoAcc", i)).trim(), codeSpe: spe,
+      rowId: rowId, idAcc: String(R.valeur("idAcc", i)).trim(),
+      denomAcc: String(R.valeur("denomAcc", i)).trim(), libFormation: String(R.valeur("libFormation", i)).trim(), mnemo: String(R.valeur("mnemoAcc", i)).trim(), codeSpe: spe,
       idOri: String(R.valeur("idOri", i)).trim(), bonus: String(R.valeur("bonus", i)).trim(),
       verifie: grist ? !!R.data[colV.colId][i] : locaux.has(rowId)
     });
@@ -1167,7 +1174,8 @@ async function evaluerListe(def) {
   const cmp = function (a, b) { return String(a).localeCompare(String(b), "fr", { numeric: true }); };
   lignes.sort(function (a, b) { return cmp(a.idAcc, b.idAcc) || cmp(a.mnemo, b.mnemo) || cmp(a.codeSpe, b.codeSpe) || cmp(a.idOri, b.idOri); });
   return { erreur: null, diag: diag, lignes: lignes,
-    recap: { tableId: id, mode: grist ? "grist" : "local", colId: grist ? colV.colId : null, labelCol: colV ? colV.label : "", colonneNonBool: !!(colV && !grist) } };
+    recap: { absentes: def.champs.filter(function (ch) { return ch.affiche && !R.cols[ch.cle]; }).map(function (ch) { return ch.nom; }),
+             tableId: id, mode: grist ? "grist" : "local", colId: grist ? colV.colId : null, labelCol: colV ? colV.label : "", colonneNonBool: !!(colV && !grist) } };
 }
 
 function compterDistincts(lignes, cle) {
@@ -1229,7 +1237,7 @@ async function ouvrirControles(entree, choix, c, liste) {
 
 // État de la liste « à vérifier » (Bonus départementaux)
 const bd = { actif: false, ctx: null, lignes: [], mode: "local", tableId: "", colId: null, labelCol: "", colonneNonBool: false,
-             filtre: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "" };
+             filtre: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "", absentes: [] };
 
 async function ouvrirListeVerif(entree, choix, c, liste) {
   liste = liste || entree.sousmenu;
@@ -1260,7 +1268,7 @@ async function ouvrirListeVerif(entree, choix, c, liste) {
       return;
     }
     bd.lignes = r.lignes; bd.mode = r.recap.mode; bd.tableId = r.recap.tableId; bd.colId = r.recap.colId;
-    bd.labelCol = r.recap.labelCol; bd.colonneNonBool = r.recap.colonneNonBool;
+    bd.labelCol = r.recap.labelCol; bd.colonneNonBool = r.recap.colonneNonBool; bd.absentes = r.recap.absentes;
     dessinerListeVerif();
   } catch (err) {
     console.error(err);
@@ -1342,6 +1350,7 @@ function dessinerListeVerif() {
     }
     al.appendChild(info);
   }
+  if (bd.absentes.length) al.appendChild(h("div", "alerte", "Colonne(s) introuvable(s), affichée(s) vide(s) : " + bd.absentes.join(" ; ") + ". Indiquez leur libellé exact (champ « col » de CHAMPS_RAPP_BD)."));
   if (bd.message) al.appendChild(h("div", "alerte", bd.message));
 
   // Filtre Vérifié / Non vérifié
@@ -1361,7 +1370,7 @@ function dessinerListeVerif() {
   const vus = L.filter(function (l) {
     if (bd.filtre === "oui" && !l.verifie) return false;
     if (bd.filtre === "non" && l.verifie) return false;
-    return !q || norm([l.idAcc, l.mnemo, l.codeSpe, l.idOri, l.bonus].join(" ")).indexOf(q) !== -1;
+    return !q || norm([l.idAcc, l.denomAcc, l.mnemo, l.libFormation, l.codeSpe, l.idOri, l.bonus].join(" ")).indexOf(q) !== -1;
   }).sort(function (a, b) {
     if (cle === "verifie") return ((a.verifie ? 1 : 0) - (b.verifie ? 1 : 0)) * dir;
     return String(a[cle]).localeCompare(String(b[cle]), "fr", { numeric: true }) * dir;
