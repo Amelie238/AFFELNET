@@ -350,6 +350,9 @@ const CHAMPS_AFF_TECHNO = [
 const CHAMPS_OFFRES = [
   { cle: "uaiAcc",  nom: "UAI étab. acc.", col: null, motifs: ["uai etab acc", "uai etab accueil", "uai accueil"], exclure: [] },
   { cle: "mnemo",   nom: "Mnémonique", col: null, motifs: ["mnemonique"], exclure: ["voeu"] },
+  { cle: "statut",  nom: "Statut de l'offre de formation", col: null, motifs: ["statut de l offre de formation", "statut offre de formation", "statut de l offre", "statut"], exclure: [] },
+  { cle: "codeMin", nom: "Code ministère", col: null, motifs: ["code ministere", "ministere"], exclure: ["libelle", "lib "] },
+  { cle: "secteur", nom: "Secteur", col: null, motifs: ["secteur"], exclure: [] },
   { cle: "etabLib", nom: "Libellé de l'établissement d'accueil", col: null, facultatif: true, motifs: ["libelle etab acc", "libelle etablissement accueil", "etablissement accueil", "libelle etablissement"], exclure: ["uai", "code", "identifiant"] }
 ];
 // Colonnes de la table Rapprochement.
@@ -370,6 +373,13 @@ const CONTROLES_REGLES = {
     mnemos: ["1CAP2", "2NDPRO"],
     origines: ["016", "017", "023", "024", "033", "040", "047", "064", "079", "086", "087"],
     bonusAttendu: 20000,
+    // Seules les offres de Offres_de_formation répondant à ces critères sont contrôlées dans Rapprochement.
+    filtresOffres: [
+      { cle: "statut",  egal: "scolaire" },
+      { cle: "codeMin", egal: "06", code: 2 },
+      { cle: "secteur", egal: "Public" }
+    ],
+    criteres: "statut « scolaire », code ministère 06, secteur « Public »",
     cfg: {
       champs: [], filtre: "situation", filtreLib: "Situation", triNum: null, tri: ["mnemo", "origine"], grouper: "etabAcc", contact: false,
       groupeVide: "Établissement d'accueil non renseigné", cleEtab: "etabAcc", libEtab: ["établissement d'accueil", "établissements d'accueil"],
@@ -885,7 +895,8 @@ function ouvrirSousMenu(entree, c, cheminInitial) {
       evaluerControle(ch).then(function (r) {
         if (jetonS !== sousJeton) return;
         nbs.innerHTML = "";
-        if (r.erreur) nbs.appendChild(h("span", "att", "Contrôle impossible"));
+        if (r.aucuneOffre) nbs.appendChild(h("span", "att", "Aucune offre concernée"));
+        else if (r.erreur) nbs.appendChild(h("span", "att", "Contrôle impossible"));
         else if (!r.lignes.length) nbs.appendChild(h("span", null, "✅ Aucune anomalie"));
         else nbs.appendChild(h("span", null, "⚠ " + pluriel(r.lignes.length, "anomalie")));
       }).catch(function () {
@@ -1014,16 +1025,24 @@ function evaluerControle(choix) {
     // Combinaisons attendues : (UAI, mnémonique) de Offres_de_formation
     const mnSet = {};
     def.mnemos.forEach(function (m) { mnSet[normMn(m)] = true; });
-    const attendus = {};
+    const critereOk = function (i) {
+      return def.filtresOffres.every(function (f) {
+        const v = O.valeur(f.cle, i);
+        if (f.code) { const t = String(v).replace(/\s+/g, ""); return (/^\d+$/.test(t) ? t.padStart(f.code, "0") : t) === f.egal; }
+        return norm(v) === norm(f.egal);
+      });
+    };
+    const attendus = {}, horsCriteres = {};
     (O.data.id || []).forEach(function (_, i) {
       const mn = normMn(O.valeur("mnemo", i)), uai = normMn(O.valeur("uaiAcc", i));
       if (!uai || !mnSet[mn]) return;
       const k = uai + "|" + mn;
+      if (!critereOk(i)) { horsCriteres[k] = true; return; }
       if (!attendus[k]) attendus[k] = { uai: uai, mn: mn, lib: "" };
       if (!attendus[k].lib) attendus[k].lib = O.valeur("etabLib", i);
     });
     const cles = Object.keys(attendus);
-    if (!cles.length) return { erreur: "Aucune ligne de " + ids[0] + " avec le mnémonique " + def.mnemos.join(" ou ") + " : vérifiez la colonne « Mnémonique ».", diag: diag, lignes: [], recap: null };
+    if (!cles.length) return { erreur: "Aucune offre de " + ids[0] + " avec le mnémonique " + def.mnemos.join(" ou ") + " et " + def.criteres + " : aucune ligne de Rapprochement n'est contrôlée. Vérifiez ces colonnes si ce n'est pas normal.", aucuneOffre: true, diag: diag, lignes: [], recap: null };
 
     // Lignes présentes dans Rapprochement
     const index = {};
@@ -1049,7 +1068,7 @@ function evaluerControle(choix) {
     });
     const nb = function (sit) { return lignes.filter(function (l) { return l.situation === sit; }).length; };
     return { erreur: null, diag: diag, lignes: lignes,
-      recap: { combis: cles.length, attendues: cles.length * origines.length, manquants: nb("Manquant"), errones: nb("Bonus erroné"),
+      recap: { ecartes: Object.keys(horsCriteres).filter(function (k) { return !attendus[k]; }).length, combis: cles.length, attendues: cles.length * origines.length, manquants: nb("Manquant"), errones: nb("Bonus erroné"),
                etabs: new Set(cles.map(function (k) { return attendus[k].uai; })).size } };
   });
 }
@@ -1139,10 +1158,12 @@ async function ouvrirControleRegle(entree, choix, c, liste) {
       ctrlLignes = r.lignes;
       const rc = r.recap;
       $("alerteCtrl").appendChild(h("div", "recap" + (r.lignes.length ? " ko" : ""),
-        pluriel(rc.combis, "formation") + " d'accueil contrôlée" + (rc.combis > 1 ? "s" : "") + " (" + pluriel(rc.etabs, "établissement") + "), soit " + rc.attendues +
-        " lignes attendues dans Rapprochement — " + (r.lignes.length ? pluriel(rc.manquants, "ligne manquante", "lignes manquantes") + ", " + pluriel(rc.errones, "bonus erroné") : "aucune anomalie") + "."));
+        pluriel(rc.combis, "formation") + " d'accueil contrôlée" + (rc.combis > 1 ? "s" : "") + " (" + pluriel(rc.etabs, "établissement") + ") — offres retenues : " + def.criteres +
+        (rc.ecartes ? " (" + pluriel(rc.ecartes, "combinaison écartée", "combinaisons écartées") + ")" : "") +
+        " — " + rc.attendues + " lignes attendues dans Rapprochement : " +
+        (r.lignes.length ? pluriel(rc.manquants, "ligne manquante", "lignes manquantes") + ", " + pluriel(rc.errones, "bonus erroné") : "aucune anomalie") + "."));
     }
-    if (r.erreur) { $("filtreBloc").classList.add("cache"); $("compteurCtrl").textContent = "Contrôle impossible"; }
+    if (r.erreur) { $("filtreBloc").classList.add("cache"); $("compteurCtrl").textContent = r.aucuneOffre ? "Aucune offre concernée" : "Contrôle impossible"; }
     else dessinerCtrl();
   } catch (err) {
     console.error(err);
