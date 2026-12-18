@@ -100,6 +100,11 @@
   .info button, .plus { font: inherit; font-size: .8rem; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--c6b); background: var(--card); color: var(--text); cursor: pointer; }
   .info button:hover, .plus:hover { border-color: var(--accent); }
   .plus { display: block; margin: 14px auto 0; border-color: var(--border); }
+  table.ctab.compact { font-size: .78rem; width: 100%; }
+  table.ctab.compact th, table.ctab.compact td { padding: 6px 8px; }
+  table.ctab.compact th.tri { white-space: normal; }
+  table.ctab.compact .code, table.ctab.compact .bonus { font-size: .72rem; padding: 1px 6px; }
+  #chipsCols { display: contents; }
   table.ctab th.tri { cursor: pointer; user-select: none; white-space: nowrap; }
   table.ctab th.tri:hover { background: var(--c3); }
   table.ctab th .fleche { color: var(--muted); font-size: .7rem; }
@@ -213,6 +218,7 @@
   <div class="onglets" id="ongletsCtrl"></div>
   <div id="alerteCtrl"></div>
   <div class="filtreChg" id="filtreBloc"><span class="filtreLib" id="filtreLib">Changement :</span><span id="chipsChg"></span></div>
+  <div class="filtreChg cache" id="colsBloc"><span class="filtreLib">Colonnes :</span><span id="chipsCols"></span></div>
   <div id="listeCtrl"></div>
   <details class="diag"><summary>Colonnes utilisées</summary><ul id="diagCtrl"></ul></details>
 </div>
@@ -381,15 +387,16 @@ const CHAMPS_RAPP_BD = CHAMPS_RAPPROCHEMENT.concat([
   { cle: "denomAcc", nom: "Dénomination complémentaire de l'établissement d'accueil", col: null, facultatif: true, affiche: true, motifs: ["denomination complementaire de l etablissement d accueil", "denomination complementaire etablissement accueil", "denomination complementaire accueil", "denomination complementaire"], exclure: ["origine"] },
   { cle: "verifie", nom: "Vérifié (Oui/Non)", col: null, facultatif: true, motifs: ["verifie", "verifiee", "verification"], exclure: [] }
 ]);
+// court : titre abrégé de l'en-tête (le titre complet s'affiche au survol) ; masque : masquée par défaut (réaffichable).
 const COLONNES_BD = [
-  { cle: "idAcc",        titre: "Identifiant établissement d'accueil" },
-  { cle: "denomAcc",     titre: "Dénomination complémentaire de l'établissement d'accueil" },
-  { cle: "mnemo",        titre: "Mnémonique formation d'accueil", rendu: "code" },
-  { cle: "libFormation", titre: "Libellé de la formation d'accueil" },
-  { cle: "codeSpe",      titre: "Code de spécialité", rendu: "code" },
-  { cle: "idOri",   titre: "Identifiant établissement d'origine" },
-  { cle: "bonus",   titre: "Bonus", rendu: "bonus" },
-  { cle: "verifie", titre: "Vérifié", rendu: "case" }
+  { cle: "idAcc",        titre: "Identifiant établissement d'accueil",                       court: "Id. étab. accueil" },
+  { cle: "denomAcc",     titre: "Dénomination complémentaire de l'établissement d'accueil",  court: "Dénomination étab. d'accueil" },
+  { cle: "mnemo",        titre: "Mnémonique formation d'accueil",                            court: "Mnémonique", rendu: "code", masque: true },
+  { cle: "libFormation", titre: "Libellé de la formation d'accueil",                         court: "Formation d'accueil" },
+  { cle: "codeSpe",      titre: "Code de spécialité",                                        court: "Code spé.", rendu: "code", masque: true },
+  { cle: "idOri",        titre: "Identifiant établissement d'origine",                       court: "Id. étab. origine" },
+  { cle: "bonus",        titre: "Bonus",                                                     court: "Bonus", rendu: "bonus" },
+  { cle: "verifie",      titre: "Vérifié",                                                   court: "Vérifié", rendu: "case", fixe: true }
 ];
 
 // Règles de contrôle. Chaque établissement d'accueil (UAI) de Offres_de_formation ayant l'un des mnémoniques doit figurer
@@ -1198,6 +1205,7 @@ async function ouvrirControles(entree, choix, c, liste) {
   liste = liste || entree.sousmenu;
   vueOuverte = true;
   bd.actif = false;
+  $("colsBloc").classList.add("cache");
   ctrlCfg = VUES_CTRL[choix.vue];
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
@@ -1237,7 +1245,15 @@ async function ouvrirControles(entree, choix, c, liste) {
 
 // État de la liste « à vérifier » (Bonus départementaux)
 const bd = { actif: false, ctx: null, lignes: [], mode: "local", tableId: "", colId: null, labelCol: "", colonneNonBool: false,
-             filtre: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "", absentes: [] };
+             filtre: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "", absentes: [], masquees: new Set() };
+
+// Colonnes masquées : choix mémorisé dans le navigateur, sinon réglage par défaut (COLONNES_BD.masque).
+function initColonnesMasquees() {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem("bd_masquees")); } catch (e) { m = null; }
+  bd.masquees = new Set(Array.isArray(m) ? m : COLONNES_BD.filter(function (c) { return c.masque; }).map(function (c) { return c.cle; }));
+}
+function colonnesVisibles() { return COLONNES_BD.filter(function (c) { return c.fixe || !bd.masquees.has(c.cle); }); }
 
 async function ouvrirListeVerif(entree, choix, c, liste) {
   liste = liste || entree.sousmenu;
@@ -1245,6 +1261,8 @@ async function ouvrirListeVerif(entree, choix, c, liste) {
   const def = CONTROLES_REGLES[choix.controle];
   const jeton = ++ctrlJeton;
   bd.actif = true; bd.ctx = { entree: entree, choix: choix, c: c, liste: liste };
+  initColonnesMasquees();
+  $("colsBloc").classList.remove("cache");
   bd.lignes = []; bd.filtre = "toutes"; bd.tri = { cle: "idAcc", dir: 1 }; bd.limite = 300; bd.confirmer = false; bd.message = "";
   montrer("vueCtrl");
   dessinerOnglets(entree, choix, c, liste);
@@ -1365,6 +1383,23 @@ function dessinerListeVerif() {
     chips.appendChild(b);
   });
 
+  // Sélecteur de colonnes (cliquer pour masquer / afficher)
+  const cc = $("chipsCols");
+  cc.innerHTML = "";
+  COLONNES_BD.filter(function (c) { return !c.fixe; }).forEach(function (col) {
+    const visible = !bd.masquees.has(col.cle);
+    const b = h("button", "chip t-tous" + (visible ? " on" : ""), (visible ? "☑ " : "☐ ") + col.court);
+    b.type = "button";
+    b.title = col.titre;
+    b.addEventListener("click", function () {
+      if (visible) bd.masquees.add(col.cle); else bd.masquees.delete(col.cle);
+      try { localStorage.setItem("bd_masquees", JSON.stringify(Array.from(bd.masquees))); } catch (e) { /* sans effet */ }
+      dessinerListeVerif();
+    });
+    cc.appendChild(b);
+  });
+  const colonnes = colonnesVisibles();
+
   // Filtre, recherche et tri
   const cle = bd.tri.cle, dir = bd.tri.dir;
   const vus = L.filter(function (l) {
@@ -1381,12 +1416,12 @@ function dessinerListeVerif() {
   if (!vus.length) {
     liste.appendChild(h("div", "vide", L.length ? "Aucune ligne ne correspond aux filtres." : "Aucune ligne de Rapprochement concernée (2NDPRO avec un code de spécialité différent de « $ », 2-STHR, 2-GT)."));
   } else {
-    const dt = h("div", "ctab-defil"), t = h("table", "ctab");
+    const dt = h("div", "ctab-defil"), t = h("table", "ctab compact");
     const hr = t.createTHead().insertRow();
-    COLONNES_BD.forEach(function (col) {
-      const th = h("th", "tri", col.titre);
+    colonnes.forEach(function (col) {
+      const th = h("th", "tri", col.court);
       th.appendChild(h("span", "fleche", cle === col.cle ? (dir === 1 ? " ▲" : " ▼") : " ↕"));
-      th.title = "Trier par cette colonne";
+      th.title = col.titre + " — cliquer pour trier";
       th.addEventListener("click", function () {
         bd.tri = { cle: col.cle, dir: bd.tri.cle === col.cle ? -bd.tri.dir : 1 };
         bd.limite = 300;
@@ -1398,7 +1433,7 @@ function dessinerListeVerif() {
     vus.slice(0, bd.limite).forEach(function (l) {
       const tr = tb.insertRow();
       if (l.verifie) tr.className = "ok";
-      COLONNES_BD.forEach(function (col) {
+      colonnes.forEach(function (col) {
         const td = tr.insertCell();
         if (col.rendu === "case") {
           td.className = "casev";
@@ -1432,6 +1467,7 @@ async function ouvrirControleRegle(entree, choix, c, liste) {
   const def = CONTROLES_REGLES[choix.controle];
   if (def.type === "liste") return ouvrirListeVerif(entree, choix, c, liste);
   bd.actif = false;
+  $("colsBloc").classList.add("cache");
   ctrlCfg = def.cfg;
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
