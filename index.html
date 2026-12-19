@@ -109,9 +109,10 @@
   table.ctab th.tri:hover { background: var(--c3); }
   table.ctab th .fleche { color: var(--muted); font-size: .7rem; }
   table.ctab tr.ok td { background: #f2fbf5; }
-  table.ctab tr.sup td { background: #fdf1f5; }
+  table.ctab tr.sup td, table.ctab tr.sup.mod td { background: #fdf1f5; }
   table.ctab td.casev.s input { accent-color: #e58aa8; }
-  #chipsSuppr { display: contents; }
+  table.ctab tr.mod td { background: #fffbe9; }
+  table.ctab td.casev.m input { accent-color: #e2b93b; }
   table.ctab td.casev { text-align: center; vertical-align: middle; }
   table.ctab td.casev input { width: 18px; height: 18px; accent-color: #7fc79a; cursor: pointer; }
   .recap { background: var(--c1); border: 1px solid var(--c1b); border-radius: 10px; padding: 10px 12px; font-size: .85rem; margin-bottom: 12px; }
@@ -221,7 +222,6 @@
   <div class="onglets" id="ongletsCtrl"></div>
   <div id="alerteCtrl"></div>
   <div class="filtreChg" id="filtreBloc"><span class="filtreLib" id="filtreLib">Changement :</span><span id="chipsChg"></span></div>
-  <div class="filtreChg cache" id="supprBloc"><span class="filtreLib">À supprimer :</span><span id="chipsSuppr"></span></div>
   <div class="filtreChg cache" id="colsBloc"><span class="filtreLib">Colonnes :</span><span id="chipsCols"></span></div>
   <div id="listeCtrl"></div>
   <details class="diag"><summary>Colonnes utilisées</summary><ul id="diagCtrl"></ul></details>
@@ -405,6 +405,7 @@ const COLONNES_BD = [
   { cle: "libFormOri",   titre: "Libellé de la formation d'origine",                         court: "Formation d'origine", masque: true },
   { cle: "bonus",        titre: "Bonus",                                                     court: "Bonus", rendu: "bonus" },
   { cle: "verifOk",      titre: "Vérif OK",                                                  court: "Vérif OK", rendu: "case", fixe: true },
+  { cle: "modif",        titre: "À modifier",                                                court: "À modifier", rendu: "case", fixe: true },
   { cle: "suppr",        titre: "À supprimer",                                               court: "À supprimer", rendu: "case", fixe: true }
 ];
 
@@ -421,9 +422,10 @@ const CONTROLES_REGLES = {
     // Lignes retenues : 2NDPRO avec un code de spécialité différent de « $ », 2-STHR et 2-GT (tous codes).
     regles: [ { mnemo: "2NDPRO", speDifferentDe: "$" }, { mnemo: "2-STHR" }, { mnemo: "2-GT" } ],
     texteBouton: function (r) {
-      const aVerifier = r.lignes.filter(function (l) { return !l.verifOk && !l.suppr; }).length;
-      const nbSuppr = r.lignes.filter(function (l) { return l.suppr; }).length;
-      return "📋 " + pluriel(r.lignes.length, "ligne") + " · " + aVerifier + " à vérifier" + (nbSuppr ? " · " + nbSuppr + " à supprimer" : "");
+      const n = function (f) { return r.lignes.filter(f).length; };
+      const aVerifier = n(function (l) { return !l.verifOk && !l.modif && !l.suppr; });
+      const nbModif = n(function (l) { return l.modif; }), nbSuppr = n(function (l) { return l.suppr; });
+      return "📋 " + pluriel(r.lignes.length, "ligne") + " · " + aVerifier + " à vérifier" + (nbModif ? " · " + nbModif + " à modifier" : "") + (nbSuppr ? " · " + nbSuppr + " à supprimer" : "");
     }
   },
   "bonus_rana": {
@@ -1158,7 +1160,7 @@ function evaluerControle(choix) {
 function cleLigne(l) {
   return [l.idAcc, l.mnemo, l.codeSpe, l.idOri, l.bonus, l.libFormation, l.denomAcc, l.denomOri, l.libFormOri].join(" ¦ ");
 }
-// Enregistrement local (navigateur) : { clé: [vérifOk, àSupprimer] }
+// Enregistrement local (navigateur) : { clé: [vérifOk, àSupprimer, àModifier] }
 function lireVerifLocal(tableId) {
   try { const o = JSON.parse(localStorage.getItem("verif2:" + tableId)); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; }
 }
@@ -1190,13 +1192,16 @@ async function evaluerListe(def) {
   if (manquantes.length) return { erreur: "Colonnes introuvables : " + manquantes.join(" ; ") + ". Indiquez leur libellé exact (champ « col » de CHAMPS_RAPPROCHEMENT).", diag: diag, lignes: [], recap: null };
 
   // Table partagée : { clé: { rowId, ok, suppr } }
-  let mode = "local", recs = null;
+  let mode = "local", recs = null, tableModif = false;
   if (idVerif) {
     const V = await lireTable(idVerif);
     if (V.Cle && V.Verif_OK && V.A_supprimer) {
       mode = "table";
       recs = {};
-      (V.id || []).forEach(function (rid, i) { recs[String(V.Cle[i])] = { rowId: rid, ok: !!V.Verif_OK[i], suppr: !!V.A_supprimer[i] }; });
+      tableModif = !!V.A_modifier;
+      (V.id || []).forEach(function (rid, i) {
+        recs[String(V.Cle[i])] = { rowId: rid, ok: !!V.Verif_OK[i], suppr: !!V.A_supprimer[i], modif: tableModif && !!V.A_modifier[i] };
+      });
     }
   }
   diag.push(mode === "table" ? "Cases enregistrées dans la table " + idVerif : "Table d'enregistrement partagée non créée : cases enregistrées dans ce navigateur");
@@ -1215,14 +1220,14 @@ async function evaluerListe(def) {
       idOri: String(R.valeur("idOri", i)).trim(), bonus: String(R.valeur("bonus", i)).trim(),
       denomAcc: String(R.valeur("denomAcc", i)).trim(), libFormation: String(R.valeur("libFormation", i)).trim(),
       denomOri: String(R.valeur("denomOri", i)).trim(), libFormOri: String(R.valeur("libFormOri", i)).trim(),
-      verifOk: false, suppr: false
+      verifOk: false, modif: false, suppr: false
     };
     l.cle = cleLigne(l);
     if (mode === "table") {
       const st = recs[l.cle];
-      if (st) { l.verifOk = st.ok; l.suppr = st.suppr; }
+      if (st) { l.verifOk = st.ok; l.modif = st.modif; l.suppr = st.suppr; }
     } else if (local[l.cle]) {
-      l.verifOk = !!local[l.cle][0]; l.suppr = !!local[l.cle][1];
+      l.verifOk = !!local[l.cle][0]; l.suppr = !!local[l.cle][1]; l.modif = !!local[l.cle][2];
     } else {
       l.verifOk = (graine && !!R.data[colV.colId][i]) || ancien.has(rowId);
     }
@@ -1232,7 +1237,7 @@ async function evaluerListe(def) {
   lignes.sort(function (a, b) { return cmp(a.idAcc, b.idAcc) || cmp(a.mnemo, b.mnemo) || cmp(a.codeSpe, b.codeSpe) || cmp(a.idOri, b.idOri); });
   return { erreur: null, diag: diag, lignes: lignes,
     recap: { absentes: def.champs.filter(function (ch) { return ch.affiche && !R.cols[ch.cle]; }).map(function (ch) { return { cle: ch.cle, nom: ch.nom }; }),
-             tableId: id, mode: mode, tableVerif: idVerif, recs: recs, local: local } };
+             tableId: id, mode: mode, tableVerif: idVerif, tableModif: tableModif, recs: recs, local: local } };
 }
 
 function compterDistincts(lignes, cle) {
@@ -1256,7 +1261,6 @@ async function ouvrirControles(entree, choix, c, liste) {
   vueOuverte = true;
   bd.actif = false;
   $("colsBloc").classList.add("cache");
-  $("supprBloc").classList.add("cache");
   ctrlCfg = VUES_CTRL[choix.vue];
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
@@ -1296,7 +1300,7 @@ async function ouvrirControles(entree, choix, c, liste) {
 
 // État de la liste « à vérifier » (Bonus départementaux)
 const bd = { actif: false, ctx: null, lignes: [], mode: "local", tableId: "", tableVerif: null, recs: null, local: {},
-             filtre: "toutes", filtreS: "toutes", tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "", absentes: [], masquees: new Set() };
+             tableModif: false, filtres: new Set(), tri: { cle: "idAcc", dir: 1 }, limite: 300, confirmer: false, message: "", absentes: [], masquees: new Set() };
 
 // Colonnes masquées : choix mémorisé dans le navigateur ; une colonne ajoutée depuis (non « connue ») reçoit son réglage par défaut.
 function initColonnesMasquees() {
@@ -1324,8 +1328,7 @@ async function ouvrirListeVerif(entree, choix, c, liste) {
   bd.actif = true; bd.ctx = { entree: entree, choix: choix, c: c, liste: liste };
   initColonnesMasquees();
   $("colsBloc").classList.remove("cache");
-  $("supprBloc").classList.remove("cache");
-  bd.lignes = []; bd.filtre = "toutes"; bd.filtreS = "toutes"; bd.tri = { cle: "idAcc", dir: 1 }; bd.limite = 300; bd.confirmer = false; bd.message = "";
+  bd.lignes = []; bd.filtres = new Set(); bd.tri = { cle: "idAcc", dir: 1 }; bd.limite = 300; bd.confirmer = false; bd.message = "";
   montrer("vueCtrl");
   dessinerOnglets(entree, choix, c, liste);
   $("titreCtrl").textContent = choix.label + " — " + def.libelle;
@@ -1335,19 +1338,19 @@ async function ouvrirListeVerif(entree, choix, c, liste) {
   $("chipsChg").innerHTML = "";
   $("alerteCtrl").innerHTML = "";
   $("diagCtrl").innerHTML = "";
-  $("filtreLib").textContent = "Vérif OK :";
+  $("filtreLib").textContent = "Filtrer :";
   $("filtreBloc").classList.remove("cache");
   try {
     const r = await evaluerControle(choix);
     if (jeton !== ctrlJeton) return;
     r.diag.forEach(function (t) { $("diagCtrl").appendChild(h("li", null, t)); });
     if (r.erreur) {
-      $("filtreBloc").classList.add("cache"); $("supprBloc").classList.add("cache"); $("colsBloc").classList.add("cache");
+      $("filtreBloc").classList.add("cache"); $("colsBloc").classList.add("cache");
       $("alerteCtrl").appendChild(h("div", "alerte", r.erreur));
       $("compteurCtrl").textContent = "Contrôle impossible";
       return;
     }
-    bd.lignes = r.lignes; bd.mode = r.recap.mode; bd.tableId = r.recap.tableId; bd.tableVerif = r.recap.tableVerif;
+    bd.lignes = r.lignes; bd.mode = r.recap.mode; bd.tableId = r.recap.tableId; bd.tableVerif = r.recap.tableVerif; bd.tableModif = r.recap.tableModif;
     bd.recs = r.recap.recs; bd.local = r.recap.local || {}; bd.absentes = r.recap.absentes;
     dessinerListeVerif();
   } catch (err) {
@@ -1357,37 +1360,44 @@ async function ouvrirListeVerif(entree, choix, c, liste) {
   }
 }
 
-// Coche / décoche « Vérif OK » (champ « verifOk ») ou « À supprimer » (champ « suppr »).
+// Coche / décoche « Vérif OK » (champ « verifOk »), « À modifier » (« modif ») ou « À supprimer » (« suppr »).
 // Enregistrement par contenu de ligne : table partagée si elle existe, sinon mémoire du navigateur.
 async function basculerCase(l, champ, valeur) {
   const memes = bd.lignes.filter(function (x) { return x.cle === l.cle; });   // lignes strictement identiques : mêmes cases
-  const avant = { verifOk: l.verifOk, suppr: l.suppr };
+  const avant = { verifOk: l.verifOk, modif: l.modif, suppr: l.suppr };
   memes.forEach(function (x) { x[champ] = valeur; });
   bd.message = "";
-  const ok = l.verifOk, sup = l.suppr;
+  const ok = l.verifOk, mod = l.modif, sup = l.suppr;
   try {
     if (bd.mode === "table") {
-      let rec = bd.recs[l.cle];
-      if (rec && !ok && !sup) {
+      const rec = bd.recs[l.cle];
+      const vals = { Verif_OK: ok, A_supprimer: sup };
+      if (bd.tableModif) vals.A_modifier = mod;
+      if (rec && !ok && !mod && !sup) {
         await grist.docApi.applyUserActions([["RemoveRecord", bd.tableVerif, rec.rowId]]);
         delete bd.recs[l.cle];
       } else if (rec) {
-        await grist.docApi.applyUserActions([["UpdateRecord", bd.tableVerif, rec.rowId, { Verif_OK: ok, A_supprimer: sup }]]);
-        rec.ok = ok; rec.suppr = sup;
-      } else if (ok || sup) {
-        const res = await grist.docApi.applyUserActions([["AddRecord", bd.tableVerif, null, { Cle: l.cle, Verif_OK: ok, A_supprimer: sup }]]);
-        bd.recs[l.cle] = { rowId: res && res.retValues ? res.retValues[0] : null, ok: ok, suppr: sup };
+        await grist.docApi.applyUserActions([["UpdateRecord", bd.tableVerif, rec.rowId, vals]]);
+        rec.ok = ok; rec.suppr = sup; rec.modif = mod;
+      } else if (ok || mod || sup) {
+        vals.Cle = l.cle;
+        const res = await grist.docApi.applyUserActions([["AddRecord", bd.tableVerif, null, vals]]);
+        bd.recs[l.cle] = { rowId: res && res.retValues ? res.retValues[0] : null, ok: ok, suppr: sup, modif: mod };
       }
       delete cacheLectures["t:" + bd.tableVerif];   // la lecture en cache est désormais périmée
     } else {
-      bd.local[l.cle] = [ok ? 1 : 0, sup ? 1 : 0];
+      bd.local[l.cle] = [ok ? 1 : 0, sup ? 1 : 0, mod ? 1 : 0];
       if (!ecrireVerifLocal(bd.tableId, bd.local)) bd.message = "Ce navigateur refuse l'enregistrement local : les cases ne sont conservées que jusqu'à la fermeture de la page.";
     }
   } catch (e) {
-    memes.forEach(function (x) { x.verifOk = avant.verifOk; x.suppr = avant.suppr; });
+    memes.forEach(function (x) { x.verifOk = avant.verifOk; x.modif = avant.modif; x.suppr = avant.suppr; });
     bd.message = "Enregistrement impossible : " + (e && e.message ? e.message : e);
   }
   dessinerListeVerif();
+}
+
+function oublierCaches(tid, ctx) {
+  ["t:_grist_Tables", "t:_grist_Tables_column", "t:" + tid, "r:" + ctx.choix.controle].forEach(function (k) { delete cacheLectures[k]; });
 }
 
 // Crée la table partagée RAPPROCHEMENT_VERIF (action explicitement confirmée) et y reporte les cases déjà cochées.
@@ -1396,22 +1406,24 @@ async function creerTableVerif() {
   bd.message = "";
   const ctx = bd.ctx;
   const parCle = {};
-  bd.lignes.filter(function (l) { return l.verifOk || l.suppr; }).forEach(function (l) { parCle[l.cle] = l; });
+  bd.lignes.filter(function (l) { return l.verifOk || l.modif || l.suppr; }).forEach(function (l) { parCle[l.cle] = l; });
   const cles = Object.keys(parCle);
   try {
     const res = await grist.docApi.applyUserActions([["AddTable", "RAPPROCHEMENT_VERIF", [
       { id: "Cle", type: "Text", isFormula: false },
       { id: "Verif_OK", type: "Bool", isFormula: false },
+      { id: "A_modifier", type: "Bool", isFormula: false },
       { id: "A_supprimer", type: "Bool", isFormula: false }
     ]]]);
     const rv = res && res.retValues && res.retValues[0];
     const tid = (rv && (rv.table_id || rv.tableId)) || "RAPPROCHEMENT_VERIF";
     if (cles.length) {
       await grist.docApi.applyUserActions([["BulkAddRecord", tid, cles.map(function () { return null; }),
-        { Cle: cles, Verif_OK: cles.map(function (k) { return parCle[k].verifOk; }), A_supprimer: cles.map(function (k) { return parCle[k].suppr; }) }]]);
+        { Cle: cles, Verif_OK: cles.map(function (k) { return parCle[k].verifOk; }),
+          A_modifier: cles.map(function (k) { return parCle[k].modif; }), A_supprimer: cles.map(function (k) { return parCle[k].suppr; }) }]]);
     }
     try { localStorage.removeItem("verif2:" + bd.tableId); localStorage.removeItem("verif:" + bd.tableId); } catch (e) { /* sans effet */ }
-    ["t:_grist_Tables", "t:_grist_Tables_column", "t:" + tid, "r:" + ctx.choix.controle].forEach(function (k) { delete cacheLectures[k]; });
+    oublierCaches(tid, ctx);
     ouvrirListeVerif(ctx.entree, ctx.choix, ctx.c, ctx.liste);
   } catch (e) {
     bd.message = "Création de la table impossible : " + (e && e.message ? e.message : e);
@@ -1419,14 +1431,29 @@ async function creerTableVerif() {
   }
 }
 
-// Rangée de puces à choix unique.
-function construirePuces(conteneur, courant, defs, choisir) {
+// Ajoute la colonne « A_modifier » à une table RAPPROCHEMENT_VERIF créée avant l'ajout de la case « À modifier » (action confirmée).
+async function ajouterColonneModif() {
+  bd.confirmer = false;
+  bd.message = "";
+  const ctx = bd.ctx;
+  try {
+    await grist.docApi.applyUserActions([["AddColumn", bd.tableVerif, "A_modifier", { type: "Bool", isFormula: false }]]);
+    oublierCaches(bd.tableVerif, ctx);
+    ouvrirListeVerif(ctx.entree, ctx.choix, ctx.c, ctx.liste);
+  } catch (e) {
+    bd.message = "Ajout de la colonne impossible : " + (e && e.message ? e.message : e);
+    dessinerListeVerif();
+  }
+}
+
+// Puces de filtre à choix multiple : aucune puce active = toutes les lignes ; plusieurs puces = lignes correspondant à l'une d'elles.
+function construirePuces(conteneur, actives, defs, basculer) {
   conteneur.innerHTML = "";
   defs.forEach(function (d) {
-    const b = h("button", "chip " + d[3] + (courant === d[0] ? " on" : ""), d[1]);
+    const b = h("button", "chip " + d[3] + (actives.has(d[0]) ? " on" : ""), d[1]);
     b.type = "button";
     b.appendChild(h("b", null, d[2]));
-    b.addEventListener("click", function () { choisir(d[0]); });
+    b.addEventListener("click", function () { basculer(d[0]); });
     conteneur.appendChild(b);
   });
 }
@@ -1442,6 +1469,24 @@ function dessinerListeVerif() {
   al.innerHTML = "";
   if (bd.mode === "table") {
     al.appendChild(h("div", "recap", "Les cases sont enregistrées dans la table « " + bd.tableVerif + " » : partagées avec les autres utilisateurs, et conservées quand Rapprochement est réimporté pour les lignes strictement identiques."));
+    if (!bd.tableModif) {
+      const info = h("div", "info");
+      info.appendChild(h("span", null, "La case « À modifier » est désactivée : la table « " + bd.tableVerif + " » n'a pas encore la colonne « A_modifier »."));
+      if (!bd.confirmer) {
+        const b = h("button", null, "Ajouter la colonne « A_modifier »");
+        b.type = "button";
+        b.addEventListener("click", function () { bd.confirmer = true; dessinerListeVerif(); });
+        info.appendChild(b);
+      } else {
+        info.appendChild(h("span", null, "Ajouter une colonne Oui/Non « A_modifier » à « " + bd.tableVerif + " » ?"));
+        const ok = h("button", null, "Confirmer"), non = h("button", null, "Annuler");
+        ok.type = non.type = "button";
+        ok.addEventListener("click", ajouterColonneModif);
+        non.addEventListener("click", function () { bd.confirmer = false; dessinerListeVerif(); });
+        info.appendChild(ok); info.appendChild(non);
+      }
+      al.appendChild(info);
+    }
   } else {
     const info = h("div", "info");
     info.appendChild(h("span", null, "Les cases ne sont conservées que dans ce navigateur (par contenu de ligne : elles survivent à une réimportation de Rapprochement pour les lignes identiques)."));
@@ -1451,7 +1496,7 @@ function dessinerListeVerif() {
       b.addEventListener("click", function () { bd.confirmer = true; dessinerListeVerif(); });
       info.appendChild(b);
     } else {
-      info.appendChild(h("span", null, "Ajouter une table « RAPPROCHEMENT_VERIF » (3 colonnes) à ce document ?"));
+      info.appendChild(h("span", null, "Ajouter une table « RAPPROCHEMENT_VERIF » (4 colonnes) à ce document ?"));
       const ok = h("button", null, "Confirmer"), non = h("button", null, "Annuler");
       ok.type = non.type = "button";
       ok.addEventListener("click", creerTableVerif);
@@ -1464,13 +1509,18 @@ function dessinerListeVerif() {
   if (absVisibles.length) al.appendChild(h("div", "alerte", "Colonne(s) introuvable(s), affichée(s) vide(s) : " + absVisibles.map(function (a) { return a.nom; }).join(" ; ") + ". Indiquez leur libellé exact (champ « col » de CHAMPS_RAPP_BD)."));
   if (bd.message) al.appendChild(h("div", "alerte", bd.message));
 
-  // Filtres « Vérif OK » et « À supprimer »
-  const nbOk = L.filter(function (l) { return l.verifOk; }).length;
-  const nbS = L.filter(function (l) { return l.suppr; }).length;
-  construirePuces($("chipsChg"), bd.filtre, [["toutes", "Toutes", L.length, "t-tous"], ["oui", "✅ Vérif OK", nbOk, "t0"], ["non", "⬜ Non vérifiées", L.length - nbOk, "t1"]],
-    function (v) { bd.filtre = v; bd.limite = 300; dessinerListeVerif(); });
-  construirePuces($("chipsSuppr"), bd.filtreS, [["toutes", "Toutes", L.length, "t-tous"], ["oui", "🗑 À supprimer", nbS, "t3"], ["non", "Non marquées", L.length - nbS, "t-tous"]],
-    function (v) { bd.filtreS = v; bd.limite = 300; dessinerListeVerif(); });
+  // Filtre du haut : Vérif OK / À modifier / À supprimer / Non vérifié (aucune case cochée)
+  const crit = {
+    ok: function (l) { return l.verifOk; },
+    modif: function (l) { return l.modif; },
+    suppr: function (l) { return l.suppr; },
+    non: function (l) { return !l.verifOk && !l.modif && !l.suppr; }
+  };
+  const nb = function (k) { return L.filter(crit[k]).length; };
+  construirePuces($("chipsChg"), bd.filtres, [
+    ["ok", "✅ Vérif OK", nb("ok"), "t0"], ["modif", "✏ À modifier", nb("modif"), "t5"],
+    ["suppr", "🗑 À supprimer", nb("suppr"), "t3"], ["non", "⬜ Non vérifié", nb("non"), "t-tous"]],
+    function (v) { if (bd.filtres.has(v)) bd.filtres.delete(v); else bd.filtres.add(v); bd.limite = 300; dessinerListeVerif(); });
 
   // Sélecteur de colonnes (cliquer pour masquer / afficher)
   const cc = $("chipsCols");
@@ -1491,14 +1541,12 @@ function dessinerListeVerif() {
 
   // Filtres, recherche et tri
   const cle = bd.tri.cle, dir = bd.tri.dir;
+  const actifs = Array.from(bd.filtres);
   const vus = L.filter(function (l) {
-    if (bd.filtre === "oui" && !l.verifOk) return false;
-    if (bd.filtre === "non" && l.verifOk) return false;
-    if (bd.filtreS === "oui" && !l.suppr) return false;
-    if (bd.filtreS === "non" && l.suppr) return false;
+    if (actifs.length && !actifs.some(function (k) { return crit[k](l); })) return false;
     return !q || norm([l.idAcc, l.denomAcc, l.mnemo, l.libFormation, l.codeSpe, l.idOri, l.denomOri, l.libFormOri, l.bonus].join(" ")).indexOf(q) !== -1;
   }).sort(function (a, b) {
-    if (cle === "verifOk" || cle === "suppr") return ((a[cle] ? 1 : 0) - (b[cle] ? 1 : 0)) * dir;
+    if (cle === "verifOk" || cle === "modif" || cle === "suppr") return ((a[cle] ? 1 : 0) - (b[cle] ? 1 : 0)) * dir;
     return String(a[cle]).localeCompare(String(b[cle]), "fr", { numeric: true }) * dir;
   });
 
@@ -1523,15 +1571,16 @@ function dessinerListeVerif() {
     const tb = t.createTBody();
     vus.slice(0, bd.limite).forEach(function (l) {
       const tr = tb.insertRow();
-      tr.className = (l.verifOk ? "ok " : "") + (l.suppr ? "sup" : "");
+      tr.className = (l.verifOk ? "ok " : "") + (l.modif ? "mod " : "") + (l.suppr ? "sup" : "");
       colonnes.forEach(function (col) {
         const td = tr.insertCell();
         if (col.rendu === "case") {
-          td.className = "casev" + (col.cle === "suppr" ? " s" : "");
+          td.className = "casev" + (col.cle === "suppr" ? " s" : "") + (col.cle === "modif" ? " m" : "");
           const cb = document.createElement("input");
           cb.type = "checkbox";
           cb.checked = !!l[col.cle];
           cb.title = col.titre + " (oui / non)";
+          if (col.cle === "modif" && bd.mode === "table" && !bd.tableModif) { cb.disabled = true; cb.title = "Ajoutez d'abord la colonne « A_modifier » (bandeau en haut)"; }
           cb.addEventListener("change", function () { basculerCase(l, col.cle, cb.checked); });
           td.appendChild(cb);
         } else {
@@ -1559,7 +1608,6 @@ async function ouvrirControleRegle(entree, choix, c, liste) {
   if (def.type === "liste") return ouvrirListeVerif(entree, choix, c, liste);
   bd.actif = false;
   $("colsBloc").classList.add("cache");
-  $("supprBloc").classList.add("cache");
   ctrlCfg = def.cfg;
   const jeton = ++ctrlJeton;
   montrer("vueCtrl");
